@@ -8,11 +8,22 @@ Store, App Store and Chrome Web Store listings.
 
 ## Deploy
 
-GitHub Pages serves straight from the `main` branch: pushing to `main` **is**
-the deploy and goes live in about 30 seconds. There is no build step. (The
-workflows in `.github/workflows/static*.yml` target a `TeslaDisplay` branch
-that no longer exists, so they never run.) Pushing is a live, visible
-action; confirm before running it unless already asked to.
+Every push to `main` is deployed by GitHub Actions: the "Deploy static
+content to Pages" workflow in `.github/workflows/static_display_board.yml`
+uploads the whole repo (no build step) to GitHub Pages and then pushes a
+`deploy-YYYYMMDD-HHMMSS-N` tag. A successful run is live in about 30 seconds.
+(`static.yml` has the same name but only triggers on the old `TeslaDisplay`
+branch, so it never runs. The Pages settings still list `TeslaDisplay` as the
+branch source; the workflow deploy is what counts.)
+
+A push is not the same as a deploy, so after pushing, check that the run
+succeeded (`gh run list --repo githuian/huian.us -L 1`) and that the live
+footer on https://huian.us/ shows the new version. The deploy step sometimes
+fails with a temporary "No artifacts named github-pages-… were found" error;
+re-running it (`gh run rerun <run-id> --repo githuian/huian.us`) fixes it.
+
+Pushing is a live, visible action; confirm before running it unless already
+asked to.
 
 ## Versioning & releases
 
