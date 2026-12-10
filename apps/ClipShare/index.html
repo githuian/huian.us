@@ -236,7 +236,7 @@
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-storage-compat.js"></script>
 <script>
 (function () {
   const firebaseConfig = {
@@ -256,12 +256,9 @@
 
   const TEXT_MAX_LEN = 20000;
 
-  // Files themselves live in Supabase Storage (free tier); only their
-  // metadata (name/size/url) lives in the Firebase Realtime Database above.
-  const SUPABASE_URL = "https://uokpjmdtqymymxssxscj.supabase.co";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_vyO4OGo6YyjU4GlRKC9Z-Q_6kuZLC3h";
-  const SUPABASE_BUCKET = "clipshare";
-  const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+  // Files themselves live in Firebase Storage under clipshare/; their
+  // metadata (name/size/url) lives in the Realtime Database above.
+  const filesStorage = firebase.storage().ref("clipshare");
 
   const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
@@ -502,9 +499,15 @@
 
   async function deleteFile(id, data) {
     try {
-      if (data.storagePath) {
-        const { error } = await sb.storage.from(SUPABASE_BUCKET).remove([data.storagePath]);
-        if (error) throw error;
+      // Older entries point at the retired Supabase bucket; for those,
+      // only the listing is removed.
+      const inFirebase = data.url && data.url.includes("firebasestorage.");
+      if (data.storagePath && inFirebase) {
+        try {
+          await filesStorage.child(data.storagePath).delete();
+        } catch (e) {
+          if (e.code !== "storage/object-not-found") throw e;
+        }
       }
       await filesRef.child(id).remove();
       toast("File removed");
@@ -517,34 +520,18 @@
     return name.replace(/[\/\\]/g, "_");
   }
 
-  // supabase-js's upload() goes through fetch(), which exposes no upload
-  // progress events — so we PUT to the Storage REST endpoint directly via
-  // XHR to get real byte-level progress.
+  // Firebase's upload task reports byte-level progress; resolves to the
+  // file's download URL.
   function uploadWithProgress(path, file, onProgress) {
     return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open("PUT", `${SUPABASE_URL}/storage/v1/object/${SUPABASE_BUCKET}/${encodeURIComponent(path)}`);
-      xhr.setRequestHeader("apikey", SUPABASE_PUBLISHABLE_KEY);
-      xhr.setRequestHeader("authorization", `Bearer ${SUPABASE_PUBLISHABLE_KEY}`);
-      xhr.setRequestHeader("content-type", file.type || "application/octet-stream");
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) onProgress(e.loaded, e.total);
-      };
-      xhr.onload = () => {
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve();
-          return;
-        }
-        let msg = `HTTP ${xhr.status}`;
-        try {
-          const body = JSON.parse(xhr.responseText);
-          msg = body.message || body.error || msg;
-        } catch (_) {}
-        reject(new Error(msg));
-      };
-      xhr.onerror = () => reject(new Error("Network error reaching Supabase"));
-      xhr.ontimeout = () => reject(new Error("Upload timed out"));
-      xhr.send(file);
+      const ref = filesStorage.child(path);
+      const task = ref.put(file, { contentType: file.type || "application/octet-stream" });
+      task.on(
+        "state_changed",
+        (snap) => onProgress(snap.bytesTransferred, snap.totalBytes),
+        (err) => reject(err),
+        () => ref.getDownloadURL().then(resolve, reject)
+      );
     });
   }
 
@@ -567,7 +554,7 @@
     let lastTs = performance.now();
 
     try {
-      await uploadWithProgress(storagePath, file, (loaded, total) => {
+      const url = await uploadWithProgress(storagePath, file, (loaded, total) => {
         const pct = Math.round((loaded / total) * 100);
         progressBar.style.width = pct + "%";
         uploadPct.textContent = pct + "%";
@@ -586,12 +573,11 @@
         }
       });
 
-      const { data: pub } = sb.storage.from(SUPABASE_BUCKET).getPublicUrl(storagePath);
       await filesRef.child(id).set({
         name: file.name,
         size: file.size,
         type: file.type || "",
-        url: pub.publicUrl,
+        url,
         storagePath,
         uploadedAt: firebase.database.ServerValue.TIMESTAMP,
       });
