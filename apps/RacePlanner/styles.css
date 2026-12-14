@@ -23,7 +23,7 @@ h1 { margin: 0; font-size: 20px; }
 .filters summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
 .filters label { display: block; color: var(--muted); font-size: 12px; margin: 6px 0; }
 input, select, button { font: inherit; color: var(--text); }
-input[type=search], input[type=number], input[type=time], select {
+input[type=search], input[type=number], input[type=time], input[type=url], select {
   width: 100%; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
 input[type=time] { color-scheme: dark; }
 .range2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -165,4 +165,24 @@ body.garage-view .layout { grid-template-columns: 1fr; }
 
   .garage { grid-template-columns: 1fr; }
   footer { padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}
+
+/* ---------- schedule import ---------- */
+.linkbtn { background: none; border: none; color: var(--accent2); cursor: pointer; padding: 0 0 0 6px; font-size: 12px; }
+.linkbtn:hover { text-decoration: underline; }
+.src { margin-left: 6px; color: var(--text); background: rgba(59,130,246,.15); border-radius: 4px; padding: 1px 6px; }
+.src.err { background: rgba(229,72,77,.18); color: #ffb4b4; display: block; margin: 6px 0 0; padding: 6px 8px; }
+dialog#importDlg { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  padding: 18px; width: min(520px, calc(100vw - 24px)); }
+dialog#importDlg::backdrop { background: rgba(0,0,0,.6); }
+dialog#importDlg h2 { margin: 0 0 6px; font-size: 18px; }
+dialog#importDlg input { margin: 8px 0 4px; }
+dialog#importDlg a { color: var(--accent2); }
+.hint.err { color: #ff8a8a; }
+.dlg-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.dlg-actions .spacer { flex: 1; }
+.dlg-actions .primary { padding: 7px 16px; }
+@media (max-width: 760px) {
+  .linkbtn { font-size: 13px; }
+  .dlg-actions #useBuiltin { width: 100%; order: 3; }
 }

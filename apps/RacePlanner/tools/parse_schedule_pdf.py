@@ -226,6 +226,8 @@ def main():
     }
     out = Path(__file__).resolve().parent.parent / 'data' / 'schedule.js'
     out.write_text('window.SCHEDULE_DATA = ' + json.dumps(data, ensure_ascii=False) + ';\n', encoding='utf-8')
+    # Same data as plain JSON: a public endpoint other people can import, and an example of the format.
+    out.with_suffix('.json').write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
     n_weeks = sum(len(s['weeks']) for s in series)
     no_len = [(s['name'], w['week']) for s in series for w in s['weeks'] if w['laps'] is None and w['minutes'] is None]
     no_freq = [s['name'] for s in series if not s['sessions']['repeatMinutes'] and not s['sessions']['fixedTimesUtc']]

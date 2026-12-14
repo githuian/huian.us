@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Race Planner – iRacing schedule with duration filters</title>
-<link rel="stylesheet" href="styles.css?v=1.3.2">
+<link rel="stylesheet" href="styles.css?v=1.4.0">
 </head>
 <body>
 <header class="top">
   <div>
     <h1>Race Planner</h1>
-    <p class="sub" id="seasonLabel"></p>
+    <p class="sub"><span id="seasonLabel"></span>
+      <span id="srcNote" class="src" hidden></span>
+      <button type="button" id="openImport" class="linkbtn">Import schedule…</button></p>
   </div>
   <nav class="tabs" role="tablist">
     <button class="tab active" data-view="series">All series</button>
@@ -138,11 +140,28 @@
   </main>
 </div>
 
+<dialog id="importDlg" aria-labelledby="importTitle">
+  <form id="importForm">
+    <h2 id="importTitle">Import a schedule</h2>
+    <p class="hint">Load a schedule someone published as JSON. Paste its URL; share links you copy afterwards include it, so friends see the same schedule.</p>
+    <input type="url" id="importUrl" placeholder="https://example.com/schedule.json" required autocomplete="url" inputmode="url">
+    <p id="importMsg" class="hint" role="status"></p>
+    <div class="dlg-actions">
+      <button type="button" id="useBuiltin" class="ghost">Use built-in schedule</button>
+      <span class="spacer"></span>
+      <button type="button" id="cancelImport" class="ghost">Cancel</button>
+      <button type="submit" id="doImport" class="primary">Load</button>
+    </div>
+    <p class="hint">Format: same as <a href="data/schedule.json" target="_blank" rel="noopener">the built-in schedule as JSON</a> (an object with a <code>series</code> list).
+      The server has to allow other sites to read it (CORS); GitHub Pages, gists and most static hosts do.</p>
+  </form>
+</dialog>
+
 <footer>Independent community tool. Not affiliated with iRacing. Confirm event details in the iRacing UI.
   Race durations marked <b>~</b> are estimated from lap limit × typical lap time.</footer>
 
 <script src="data/schedule.js?v=2027s1"></script>
 <script src="data/demo-data.js"></script>
-<script src="app.js?v=1.3.2"></script>
+<script src="app.js?v=1.4.0"></script>
 </body>
 </html>

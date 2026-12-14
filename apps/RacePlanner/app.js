@@ -1,6 +1,6 @@
 /* Race Planner — iRacing schedule browser with duration & time filters. No build step, no deps. */
-(() => {
-  const DATA = window.SCHEDULE_DATA;
+(async () => {
+  const BUILTIN = window.SCHEDULE_DATA;
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -13,6 +13,86 @@
     get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
     set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
   };
+  // ---------- schedule source: built-in, or JSON from a URL (?schedule=… or the last one imported) ----------
+  const MAX_BYTES = 10 * 1024 * 1024;
+  const params = new URLSearchParams(location.search);
+  const srcUrl = params.get('schedule') || store.get('rp.scheduleUrl', '') || '';
+  let DATA = BUILTIN, loadError = '';
+  if (srcUrl) {
+    try {
+      DATA = await loadScheduleUrl(srcUrl);
+      store.set('rp.scheduleUrl', srcUrl);
+    } catch (e) {
+      loadError = e.message || String(e);
+    }
+  }
+
+  async function loadScheduleUrl(url) {
+    let u;
+    try { u = new URL(url, location.href); } catch { throw new Error('That is not a valid URL.'); }
+    if (!/^https?:$/.test(u.protocol)) throw new Error('Only http(s) URLs can be imported.');
+    let res;
+    try { res = await fetch(u.href, { credentials: 'omit', cache: 'no-cache' }); } catch {
+      throw new Error(`Couldn't reach ${u.host}. The server may be down, or it may not allow other sites to read it (CORS).`);
+    }
+    if (!res.ok) throw new Error(`${u.host} answered HTTP ${res.status}.`);
+    const text = await res.text();
+    if (text.length > MAX_BYTES) throw new Error('That file is larger than 10 MB.');
+    return normalizeSchedule(text);
+  }
+
+  // Accepts Race Planner's schedule format (see data/schedule.json), as JSON or as "window.SCHEDULE_DATA = {...};".
+  // Everything is coerced to the expected types, so a malformed or hostile file can't break the page.
+  function normalizeSchedule(text) {
+    let raw;
+    try { raw = JSON.parse(String(text).trim().replace(/^window\.SCHEDULE_DATA\s*=\s*/, '').replace(/;\s*$/, '')); } catch {
+      throw new Error("The response isn't valid JSON.");
+    }
+    const list = Array.isArray(raw) ? raw : raw && raw.series;
+    if (!Array.isArray(list) || !list.length) throw new Error('No "series" list found in the JSON.');
+    const str = (v, d = '') => (v == null ? d : String(v).slice(0, 300));
+    const numOr = (v, d = null) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? d : Number(v));
+    const date = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v)) && !Number.isNaN(Date.parse(String(v).slice(0, 10))) ? String(v).slice(0, 10) : null);
+    const strList = (v) => (Array.isArray(v) ? v.slice(0, 100).map((x) => str(x)).filter(Boolean) : []);
+    const seen = new Set();
+    const series = list.slice(0, 2000).map((s, i) => {
+      s = s && typeof s === 'object' ? s : {};
+      const weeks = (Array.isArray(s.weeks) ? s.weeks : []).slice(0, 60).map((w, j) => {
+        w = w && typeof w === 'object' ? w : {};
+        const laps = numOr(w.laps), minutes = numOr(w.minutes);
+        const cars = strList(w.cars);
+        return {
+          week: Math.round(numOr(w.week, j + 1)), start: date(w.start), track: str(w.track, 'Unknown track'), config: str(w.config),
+          laps: laps != null && laps > 0 ? Math.round(laps) : null, minutes: minutes != null && minutes > 0 ? Math.round(minutes) : null,
+          estMinutes: Math.max(0, Math.round(numOr(w.estMinutes, minutes ?? 0))), rain: w.rain === true,
+          ...(cars.length ? { cars } : {}),
+        };
+      }).filter((w) => w.start);
+      const sess = s.sessions && typeof s.sessions === 'object' ? s.sessions : {};
+      const rep = numOr(sess.repeatMinutes);
+      let id = str(s.id, '').replace(/[^\w-]/g, '').slice(0, 40) || String(i + 1);
+      while (seen.has(id)) id += '_';
+      seen.add(id);
+      return {
+        id, name: str(s.name, `Series ${i + 1}`), category: CATS[s.category] ? s.category : 'unranked',
+        license: LICS.includes(s.license) ? s.license : 'R', official: s.official !== false,
+        fixedSetup: s.fixedSetup === true, multiclass: s.multiclass === true, team: s.team === true, cars: strList(s.cars),
+        sessions: {
+          repeatMinutes: rep != null && rep >= 5 ? Math.round(rep) : null,
+          offsetMinutes: Math.max(0, Math.round(numOr(sess.offsetMinutes, 0))),
+          fixedTimesUtc: strList(sess.fixedTimesUtc).filter((t) => /^([01]?\d|2[0-3]):[0-5]\d$/.test(t)), raw: str(sess.raw),
+        },
+        weeks,
+      };
+    }).filter((s) => s.weeks.length);
+    if (!series.length) throw new Error('None of the series have weeks with a start date.');
+    const starts = series.flatMap((s) => s.weeks.map((w) => w.start)).sort();
+    const season = raw.season && typeof raw.season === 'object' ? raw.season : {};
+    const start = date(season.start) || starts[0];
+    const end = date(season.end) || new Date(Date.parse(starts[starts.length - 1]) + 6 * 864e5).toISOString().slice(0, 10);
+    return { season: { name: str(season.name, 'Imported schedule'), start, end }, series };
+  }
+
   const mine = new Set(store.get('rp.mine', []));
   const garage = { cars: new Set(store.get('rp.cars', [])), tracks: new Set(store.get('rp.tracks', [])) };
   const expanded = new Set();
@@ -136,7 +216,7 @@
   const licBadge = (s) => `<span class="lic ${s.license}" title="Class ${s.license}">${s.license}</span>`;
   const starBtn = (s, w) => {
     const k = `${s.id}:${w.week}`;
-    return `<button class="star ${mine.has(k) ? 'on' : ''}" data-star="${k}" title="Add to My schedule">${mine.has(k) ? '★' : '☆'}</button>`;
+    return `<button class="star ${mine.has(k) ? 'on' : ''}" data-star="${esc(k)}" title="Add to My schedule">${mine.has(k) ? '★' : '☆'}</button>`;
   };
   const durSummary = (weeks) => {
     if (weeks.length === 1) return durText(weeks[0]);
@@ -151,7 +231,7 @@
   function renderSeries(rows) {
     if (!rows.length) return `<div class="empty">No series match these filters.</div>`;
     return rows.map(({ s, weeks }) => {
-      const open = expanded.has(s.id);
+      const open = expanded.has(String(s.id));
       const matchSet = new Set(weeks.map((w) => w.week));
       const trackTxt = (w) => `${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}`;
       const mWeeks = s.weeks.map((w) => `<div class="mrow ${matchSet.has(w.week) ? '' : 'dim'} ${inSeasonWeek(w, currentWeek) ? 'cur' : ''}">
@@ -167,7 +247,7 @@
           <td>${w.laps != null ? w.laps + ' laps' : w.minutes + ' min'}</td><td>${durText(w)}</td><td>${w.rain ? '🌧 Rain possible' : ''}</td></tr>`).join('')}
       </table></div>` : '';
       return `<div class="card">
-        <div class="card-h" data-toggle="${s.id}">
+        <div class="card-h" data-toggle="${esc(s.id)}">
           ${licBadge(s)}
           <div class="info"><div class="name">${esc(s.name)}</div>
             <div class="meta">${esc(s.cars.join(', '))} · ${freqText(s)}</div></div>
@@ -253,6 +333,15 @@
 
   // ---------- controls wiring ----------
   $('#seasonLabel').textContent = `${DATA.season.name} · ${DATA.season.start} → ${DATA.season.end} · ${DATA.series.length} series`;
+  const srcHost = (() => { try { return new URL(srcUrl, location.href).host; } catch { return srcUrl; } })();
+  if (DATA !== BUILTIN) {
+    $('#srcNote').hidden = false;
+    $('#srcNote').innerHTML = `Imported from <b>${esc(srcHost)}</b>`;
+  } else if (loadError) {
+    $('#srcNote').hidden = false;
+    $('#srcNote').classList.add('err');
+    $('#srcNote').textContent = `Couldn't load the schedule from ${srcHost}: ${loadError} Showing the built-in schedule.`;
+  }
   const utcLabel = `UTC${tzOffset <= 0 ? '+' : '-'}${hhmm(Math.abs(tzOffset))}`;
   $('#tzName').textContent = [Intl.DateTimeFormat().resolvedOptions().timeZone, utcLabel].filter(Boolean).join(', ');
   $('#cats').innerHTML = Object.entries(CATS).map(([k, v]) => `<label><input type="checkbox" value="${k}"> ${v}</label>`).join('');
@@ -305,7 +394,7 @@
       store.set('rp.mine', [...mine]); render(); return;
     }
     const tog = e.target.closest('[data-toggle]');
-    if (tog) { const id = Number(tog.dataset.toggle); expanded.has(id) ? expanded.delete(id) : expanded.add(id); render(); }
+    if (tog) { const id = tog.dataset.toggle; expanded.has(id) ? expanded.delete(id) : expanded.add(id); render(); }
   });
   $('#out').addEventListener('change', (e) => {
     const k = e.target.dataset.own; if (!k) return;
@@ -349,6 +438,38 @@
     try { await navigator.clipboard.writeText(location.href); btn.textContent = 'Copied!'; }
     catch { prompt('Copy this link:', location.href); }
     setTimeout(() => { btn.innerHTML = label; }, 1500);
+  });
+
+  // ---------- schedule import ----------
+  const dlg = $('#importDlg');
+  // keep the source in the address bar so "Copy share link" carries it
+  if (DATA !== BUILTIN && !params.get('schedule')) {
+    params.set('schedule', srcUrl);
+    history.replaceState(null, '', `${location.pathname}?${params}${location.hash}`);
+  }
+  $('#useBuiltin').hidden = !srcUrl;
+  $('#openImport').addEventListener('click', () => {
+    $('#importUrl').value = srcUrl; $('#importMsg').textContent = ''; $('#importMsg').classList.remove('err');
+    dlg.showModal();
+  });
+  $('#cancelImport').addEventListener('click', () => dlg.close());
+  $('#importForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const url = $('#importUrl').value.trim(), msg = $('#importMsg');
+    msg.classList.remove('err'); msg.textContent = 'Loading…'; $('#doImport').disabled = true;
+    try {
+      const d = await loadScheduleUrl(url);
+      msg.textContent = `Found ${d.series.length} series. Opening…`;
+      store.set('rp.scheduleUrl', url);
+      location.href = `${location.pathname}?schedule=${encodeURIComponent(url)}`;
+    } catch (err) {
+      msg.classList.add('err'); msg.textContent = err.message || String(err);
+      $('#doImport').disabled = false;
+    }
+  });
+  $('#useBuiltin').addEventListener('click', () => {
+    localStorage.removeItem('rp.scheduleUrl');
+    location.href = location.pathname;
   });
 
   syncControls();

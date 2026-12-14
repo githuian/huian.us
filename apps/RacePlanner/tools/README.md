@@ -27,3 +27,10 @@ go to /apps/RacePlanner/) and deploy like any other change (patch version bump).
 Timed races use their exact length. Lap races get an estimate shown with `~`:
 laps × track length ÷ a typical speed for the category (ovals scale with track length), +8%.
 Track lengths live in `track_lengths.py`; they're approximate, so add or fix entries to improve the estimates.
+
+## Publishing a schedule for others
+The parser also writes `data/schedule.json`. That file is a public endpoint
+(https://huian.us/apps/RacePlanner/data/schedule.json) and the reference for the import format: anyone can
+host a JSON file in the same shape and load it with **Import schedule…** in the app, or share
+`https://huian.us/apps/RacePlanner/?schedule=<url>`. The app validates imported data and ignores what it
+doesn't understand; the host must send CORS headers (GitHub Pages and gists do).
