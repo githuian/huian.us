@@ -120,7 +120,18 @@
     car: '', track: '', ownedOnly: false, week: String(currentWeek), sort: 'name', rain: '', team: '',
   });
   let S = defaults();
-  try { if (location.hash.length > 1) S = { ...S, ...JSON.parse(decodeURIComponent(location.hash.slice(1))) }; } catch { /* ignore bad hash */ }
+  // Filters come from the address (a shared link) first, else from the last visit on this browser.
+  // A saved week that was "the current week" back then moves on to this week's number.
+  let fromHash = false;
+  try { if (location.hash.length > 1) { S = { ...S, ...JSON.parse(decodeURIComponent(location.hash.slice(1))) }; fromHash = true; } } catch { /* ignore bad hash */ }
+  if (!fromHash) {
+    const saved = store.get('rp.filters', null);
+    if (saved && saved.S && typeof saved.S === 'object') {
+      S = { ...S, ...saved.S };
+      if (S.week === String(saved.currentWeek)) S.week = String(currentWeek);
+    }
+  }
+  const saveFilters = () => store.set('rp.filters', { S, currentWeek });
 
   // ---------- session time helpers ----------
   const dailyStartsUtc = (s) => {
@@ -299,6 +310,7 @@
   let lastFlat = [];
   function render() {
     location.replace('#' + encodeURIComponent(JSON.stringify(S)));
+    saveFilters();
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === S.view));
     $('#mineCount').textContent = mine.size;
 
