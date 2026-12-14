@@ -2,7 +2,7 @@
    This hides the app; it doesn't secure it. The files are still public on GitHub Pages. */
 (() => {
   // Firebase account IDs (uid) allowed in. A signed-in account that isn't listed sees its own ID, to add here.
-  const OWNER_UIDS = [];
+  const OWNER_UIDS = ['Sew5QpvqkObtxa5oRfgyxnJeMv02'];
   const APP_SCRIPTS = ['data/schedule.js?v=2027s1', 'data/demo-data.js', 'app.js?v=1.6.0'];
 
   firebase.initializeApp({
