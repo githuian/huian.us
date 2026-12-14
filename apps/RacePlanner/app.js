@@ -117,7 +117,7 @@
   const defaults = () => ({
     view: 'series', q: '', durMin: '', durMax: '', durAllWeeks: false, durExactOnly: false,
     fmt: '', setup: '', ranked: '', multi: '', cats: [], lics: [], freq: '', tFrom: '', tTo: '',
-    car: '', track: '', ownedOnly: false, week: String(currentWeek), sort: 'name', rain: '', team: '',
+    car: '', track: '', ownedOnly: false, starredOnly: false, week: String(currentWeek), sort: 'name', rain: '', team: '',
   });
   let S = defaults();
   // Filters come from the address (a shared link) first, else from the last visit on this browser.
@@ -208,7 +208,7 @@
   const results = () => DATA.series.flatMap((s) => {
     if (!seriesOk(s)) return [];
     const cand = candidateWeeks(s);
-    const weeks = cand.filter(weekOk);
+    const weeks = cand.filter(weekOk).filter((w) => !S.starredOnly || mine.has(`${s.id}:${w.week}`));
     if (!weeks.length) return [];
     if (S.durAllWeeks && !cand.every(durOk)) return [];
     return [{ s, weeks }];
@@ -372,7 +372,7 @@
     Array.from({ length: nWeeks }, (_, i) => `<option value="${i + 1}">Week ${i + 1} · ${new Date(seasonStart + i * 7 * DAY).toISOString().slice(5, 10)}${i + 1 === currentWeek ? ' (current)' : ''}</option>`).join('');
 
   const inputs = ['q', 'durMin', 'durMax', 'freq', 'tFrom', 'tTo', 'car', 'track', 'week', 'sort'];
-  const checks = ['durAllWeeks', 'durExactOnly', 'ownedOnly'];
+  const checks = ['durAllWeeks', 'durExactOnly', 'ownedOnly', 'starredOnly'];
   const segs = ['fmt', 'setup', 'ranked', 'multi', 'rain', 'team'];
   function syncControls() {
     inputs.forEach((k) => { $('#' + k).value = S[k]; });
