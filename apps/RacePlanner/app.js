@@ -1,0 +1,311 @@
+/* Race Planner — iRacing schedule browser with duration & time filters. No build step, no deps. */
+(() => {
+  const DATA = window.SCHEDULE_DATA;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  const CATS = { oval: 'Oval', sports_car: 'Sports car', formula_car: 'Formula car', dirt_oval: 'Dirt oval', dirt_road: 'Dirt road', unranked: 'Unranked' };
+  const LICS = ['R', 'D', 'C', 'B', 'A'];
+  const tzOffset = new Date().getTimezoneOffset(); // minutes, UTC - local
+
+  // ---------- persistent user data ----------
+  const store = {
+    get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+  };
+  const mine = new Set(store.get('rp.mine', []));
+  const garage = { cars: new Set(store.get('rp.cars', [])), tracks: new Set(store.get('rp.tracks', [])) };
+  const expanded = new Set();
+
+  // ---------- derived lookups ----------
+  const allCars = [...new Set(DATA.series.flatMap((s) => s.cars))].sort();
+  const allTracks = [...new Set(DATA.series.flatMap((s) => s.weeks.map((w) => w.track)))].sort();
+  // Season weeks are calendar weeks from season.start; a series week counts for the season week it overlaps
+  // (winter / endurance series use their own week numbers and start days).
+  const DAY = 864e5, seasonStart = Date.parse(DATA.season.start);
+  const nWeeks = Math.max(1, Math.ceil((Date.parse(DATA.season.end) - seasonStart + DAY) / (7 * DAY)));
+  const currentWeek = (() => {
+    const d = Math.floor((Date.now() - seasonStart) / (7 * DAY)) + 1;
+    return Math.min(Math.max(d, 1), nWeeks);
+  })();
+  const inSeasonWeek = (w, n) => {
+    const a = seasonStart + (n - 1) * 7 * DAY, ws = Date.parse(w.start);
+    return ws < a + 7 * DAY && ws + 7 * DAY > a;
+  };
+
+  // ---------- filter state ----------
+  const defaults = () => ({
+    view: 'series', q: '', durMin: '', durMax: '', durAllWeeks: false, durExactOnly: false,
+    fmt: '', setup: '', ranked: '', multi: '', cats: [], lics: [], freq: '', tFrom: '', tTo: '',
+    car: '', track: '', ownedOnly: false, week: String(currentWeek), sort: 'name', rain: '', team: '',
+  });
+  let S = defaults();
+  try { if (location.hash.length > 1) S = { ...S, ...JSON.parse(decodeURIComponent(location.hash.slice(1))) }; } catch { /* ignore bad hash */ }
+
+  // ---------- session time helpers ----------
+  const dailyStartsUtc = (s) => {
+    const { repeatMinutes: r, offsetMinutes: o, fixedTimesUtc: f } = s.sessions;
+    if (r) { const out = []; for (let m = o % r; m < 1440; m += r) out.push(m); return out; }
+    return (f || []).map((t) => { const [h, m] = t.split(':').map(Number); return h * 60 + m; });
+  };
+  const toLocal = (utcMin) => (((utcMin - tzOffset) % 1440) + 1440) % 1440;
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const parseT = (t) => { if (!t) return null; const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+  const inWindow = (t, a, b) => (a <= b ? t >= a && t <= b : t >= a || t <= b);
+  const nextStartIn = (s) => {
+    const now = new Date(); const nowUtc = now.getUTCHours() * 60 + now.getUTCMinutes();
+    const st = dailyStartsUtc(s); if (!st.length) return Infinity;
+    return Math.min(...st.map((m) => (m - nowUtc + 1440) % 1440));
+  };
+  const freqText = (s) => {
+    const r = s.sessions.repeatMinutes;
+    if (!r) return s.sessions.raw ? esc(s.sessions.raw) : `Set times: ${dailyStartsUtc(s).map((m) => hhmm(toLocal(m))).join(', ')}`;
+    const mins = [...new Set(dailyStartsUtc(s).map((m) => toLocal(m) % 60))].sort((a, b) => a - b);
+    const at = mins.map((m) => ':' + String(m).padStart(2, '0')).join(' & ');
+    return r < 60 ? `Every ${r} min at ${at}` : r === 60 ? `Hourly at ${at}` : `Every ${r / 60} h`;
+  };
+  const durText = (w) => w.minutes != null
+    ? `${w.minutes} min`
+    : `<span class="est">~${w.estMinutes} min</span> · ${w.laps} laps`;
+
+  // ---------- filtering ----------
+  const num = (v) => (v === '' || v == null ? null : Number(v));
+  const durOk = (w) => {
+    const lo = num(S.durMin), hi = num(S.durMax);
+    if (S.durExactOnly && w.minutes == null) return false;
+    return (lo == null || w.estMinutes >= lo) && (hi == null || w.estMinutes <= hi);
+  };
+  const weekOk = (w) => {
+    if (!durOk(w)) return false;
+    if (S.fmt === 'laps' && w.laps == null) return false;
+    if (S.fmt === 'time' && w.minutes == null) return false;
+    if (S.track && w.track !== S.track) return false;
+    if (S.rain === 'dry' && w.rain) return false;
+    if (S.rain === 'rain' && !w.rain) return false;
+    if (S.car && w.cars && !w.cars.includes(S.car)) return false;
+    if (S.ownedOnly && garage.tracks.size && !garage.tracks.has(w.track)) return false;
+    return true;
+  };
+  const seriesOk = (s) => {
+    if (S.q) {
+      const hay = [s.name, ...s.cars, ...s.weeks.map((w) => w.track)].join(' ').toLowerCase();
+      if (!S.q.toLowerCase().split(/\s+/).every((t) => hay.includes(t))) return false;
+    }
+    if (S.cats.length && !S.cats.includes(s.category)) return false;
+    if (S.lics.length && !S.lics.includes(s.license)) return false;
+    if (S.setup === 'fixed' && !s.fixedSetup) return false;
+    if (S.setup === 'open' && s.fixedSetup) return false;
+    if (S.ranked === 'official' && !s.official) return false;
+    if (S.ranked === 'unranked' && s.official) return false;
+    if (S.multi === 'multi' && !s.multiclass) return false;
+    if (S.multi === 'single' && s.multiclass) return false;
+    if (S.team === 'team' && !s.team) return false;
+    if (S.team === 'solo' && s.team) return false;
+    if (S.freq && !(s.sessions.repeatMinutes && s.sessions.repeatMinutes <= Number(S.freq))) return false;
+    if (S.car && !s.cars.includes(S.car)) return false;
+    if (S.ownedOnly && garage.cars.size && !s.cars.some((c) => garage.cars.has(c))) return false;
+    const a = parseT(S.tFrom), b = parseT(S.tTo);
+    if (a != null || b != null) {
+      const lo = a ?? 0, hi = b ?? 1439;
+      if (!dailyStartsUtc(s).some((m) => inWindow(toLocal(m), lo, hi))) return false;
+    }
+    return true;
+  };
+  const candidateWeeks = (s) => (S.week === 'all' ? s.weeks : s.weeks.filter((w) => inSeasonWeek(w, Number(S.week))).slice(0, 1));
+
+  // returns [{ s, weeks: matchingWeeks }]
+  const results = () => DATA.series.flatMap((s) => {
+    if (!seriesOk(s)) return [];
+    const cand = candidateWeeks(s);
+    const weeks = cand.filter(weekOk);
+    if (!weeks.length) return [];
+    if (S.durAllWeeks && !cand.every(durOk)) return [];
+    return [{ s, weeks }];
+  });
+
+  const sorters = {
+    name: (a, b) => a.s.name.localeCompare(b.s.name),
+    durAsc: (a, b) => Math.min(...a.weeks.map((w) => w.estMinutes)) - Math.min(...b.weeks.map((w) => w.estMinutes)),
+    durDesc: (a, b) => Math.max(...b.weeks.map((w) => w.estMinutes)) - Math.max(...a.weeks.map((w) => w.estMinutes)),
+    lic: (a, b) => LICS.indexOf(a.s.license) - LICS.indexOf(b.s.license) || a.s.name.localeCompare(b.s.name),
+    freq: (a, b) => (a.s.sessions.repeatMinutes || 1e9) - (b.s.sessions.repeatMinutes || 1e9),
+    next: (a, b) => nextStartIn(a.s) - nextStartIn(b.s),
+  };
+
+  // ---------- rendering ----------
+  const licBadge = (s) => `<span class="lic ${s.license}" title="Class ${s.license}">${s.license}</span>`;
+  const starBtn = (s, w) => {
+    const k = `${s.id}:${w.week}`;
+    return `<button class="star ${mine.has(k) ? 'on' : ''}" data-star="${k}" title="Add to My schedule">${mine.has(k) ? '★' : '☆'}</button>`;
+  };
+  const durSummary = (weeks) => {
+    if (weeks.length === 1) return durText(weeks[0]);
+    const m = weeks.map((w) => w.estMinutes);
+    return `${Math.min(...m)}–${Math.max(...m)} min`;
+  };
+  const tagList = (s) => [
+    CATS[s.category], s.fixedSetup ? 'Fixed' : 'Open', s.official || s.category === 'unranked' ? null : 'Unranked',
+    s.multiclass ? 'Multiclass' : null, s.team ? 'Team' : null,
+  ].filter(Boolean).map((t) => `<span class="tag">${t}</span>`).join('');
+
+  function renderSeries(rows) {
+    if (!rows.length) return `<div class="empty">No series match these filters.</div>`;
+    return rows.map(({ s, weeks }) => {
+      const open = expanded.has(s.id);
+      const matchSet = new Set(weeks.map((w) => w.week));
+      const body = open ? `<div class="card-b"><table>
+        <tr><th></th><th>Wk</th><th>Starts</th><th>Track</th><th>Length</th><th>Duration</th><th></th></tr>
+        ${s.weeks.map((w) => `<tr class="${matchSet.has(w.week) ? '' : 'dim'} ${inSeasonWeek(w, currentWeek) ? 'cur' : ''}">
+          <td>${starBtn(s, w)}</td><td>${w.week}</td><td>${w.start}</td>
+          <td>${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}${w.cars ? `<div class="meta">${esc(w.cars.join(', '))}</div>` : ''}</td>
+          <td>${w.laps != null ? w.laps + ' laps' : w.minutes + ' min'}</td><td>${durText(w)}</td><td>${w.rain ? '🌧 Rain possible' : ''}</td></tr>`).join('')}
+      </table></div>` : '';
+      return `<div class="card">
+        <div class="card-h" data-toggle="${s.id}">
+          ${licBadge(s)}
+          <div><div class="name">${esc(s.name)}</div>
+            <div class="meta">${esc(s.cars.join(', '))} · ${freqText(s)}</div></div>
+          <div class="tags">${tagList(s)}</div>
+          <div class="durcol"><b>${durSummary(weeks)}</b><div class="meta">${S.week === 'all' ? `${weeks.length} wk match` : esc(weeks[0].track)}</div></div>
+        </div>${body}</div>`;
+    }).join('');
+  }
+
+  const flatRows = (rows) => rows.flatMap(({ s, weeks }) => weeks.map((w) => ({ s, w })));
+  function renderTable(flat, emptyMsg) {
+    if (!flat.length) return `<div class="empty">${emptyMsg}</div>`;
+    return `<div class="card"><div class="card-b" style="border:0"><table>
+      <tr><th></th><th>Lic</th><th>Series</th><th>Wk</th><th>Track</th><th>Duration</th><th>Setup</th><th>Rain</th><th>Races</th><th>Next start</th></tr>
+      ${flat.map(({ s, w }) => {
+        const n = nextStartIn(s);
+        return `<tr><td>${starBtn(s, w)}</td><td>${licBadge(s)}</td><td>${esc(s.name)}</td><td>${w.week}</td>
+        <td>${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}</td><td>${durText(w)}</td>
+        <td>${s.fixedSetup ? 'Fixed' : 'Open'}</td><td>${w.rain ? '🌧' : ''}</td><td>${freqText(s)}</td>
+        <td>${n === Infinity ? '–' : n < 60 ? `in ${n} min` : `in ${Math.floor(n / 60)}h ${n % 60}m`}</td></tr>`;
+      }).join('')}
+    </table></div></div>`;
+  }
+
+  function renderGarage() {
+    const box = (kind, items) => `<div><h3>${kind === 'cars' ? 'Cars' : 'Tracks'} I own (${garage[kind].size}/${items.length})</h3>
+      <div class="checks">${items.map((i) => `<label><input type="checkbox" data-own="${kind}" value="${esc(i)}" ${garage[kind].has(i) ? 'checked' : ''}> ${esc(i)}</label>`).join('')}</div></div>`;
+    return `<p class="hint">Tick what you own, then use “Only content I own” in the filters. Saved in this browser.</p>
+      <div class="garage">${box('cars', allCars)}${box('tracks', allTracks)}</div>`;
+  }
+
+  let lastFlat = [];
+  function render() {
+    location.replace('#' + encodeURIComponent(JSON.stringify(S)));
+    document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === S.view));
+    $('#mineCount').textContent = mine.size;
+    $('#filters').style.display = S.view === 'garage' ? 'none' : '';
+    $('#ics').hidden = S.view !== 'mine';
+    const rows = results().sort(sorters[S.sort] || sorters.name);
+    let html;
+    if (S.view === 'series') {
+      html = renderSeries(rows);
+      lastFlat = flatRows(rows);
+      $('#resultCount').textContent = `${rows.length} series`;
+    } else if (S.view === 'week') {
+      lastFlat = flatRows(rows);
+      html = renderTable(lastFlat, 'No races match these filters.');
+      $('#resultCount').textContent = `${lastFlat.length} races`;
+    } else if (S.view === 'mine') {
+      lastFlat = DATA.series.flatMap((s) => s.weeks.filter((w) => mine.has(`${s.id}:${w.week}`)).map((w) => ({ s, w })))
+        .sort((a, b) => a.w.week - b.w.week || a.s.name.localeCompare(b.s.name));
+      html = renderTable(lastFlat, 'Star races (☆) to build your schedule.');
+      $('#resultCount').textContent = `${lastFlat.length} races planned`;
+    } else {
+      html = renderGarage();
+      $('#resultCount').textContent = '';
+    }
+    $('#out').innerHTML = html;
+  }
+
+  // ---------- controls wiring ----------
+  $('#seasonLabel').textContent = `${DATA.season.name} · ${DATA.season.start} → ${DATA.season.end} · ${DATA.series.length} series`;
+  const utcLabel = `UTC${tzOffset <= 0 ? '+' : '-'}${hhmm(Math.abs(tzOffset))}`;
+  $('#tzName').textContent = [Intl.DateTimeFormat().resolvedOptions().timeZone, utcLabel].filter(Boolean).join(', ');
+  $('#cats').innerHTML = Object.entries(CATS).map(([k, v]) => `<label><input type="checkbox" value="${k}"> ${v}</label>`).join('');
+  $('#lics').innerHTML = LICS.map((l) => `<label><input type="checkbox" value="${l}"> <span class="lic ${l}" style="width:20px;height:20px;font-size:11px">${l}</span></label>`).join('');
+  $('#car').insertAdjacentHTML('beforeend', allCars.map((c) => `<option>${esc(c)}</option>`).join(''));
+  $('#track').insertAdjacentHTML('beforeend', allTracks.map((c) => `<option>${esc(c)}</option>`).join(''));
+  $('#week').innerHTML = `<option value="all">All weeks</option>` +
+    Array.from({ length: nWeeks }, (_, i) => `<option value="${i + 1}">Week ${i + 1} · ${new Date(seasonStart + i * 7 * DAY).toISOString().slice(5, 10)}${i + 1 === currentWeek ? ' (current)' : ''}</option>`).join('');
+
+  const inputs = ['q', 'durMin', 'durMax', 'freq', 'tFrom', 'tTo', 'car', 'track', 'week', 'sort'];
+  const checks = ['durAllWeeks', 'durExactOnly', 'ownedOnly'];
+  const segs = ['fmt', 'setup', 'ranked', 'multi', 'rain', 'team'];
+  function syncControls() {
+    inputs.forEach((k) => { $('#' + k).value = S[k]; });
+    checks.forEach((k) => { $('#' + k).checked = !!S[k]; });
+    segs.forEach((k) => document.querySelectorAll(`#${k} button`).forEach((b) => b.classList.toggle('on', b.dataset.v === S[k])));
+    document.querySelectorAll('#cats input').forEach((i) => { i.checked = S.cats.includes(i.value); });
+    document.querySelectorAll('#lics input').forEach((i) => { i.checked = S.lics.includes(i.value); });
+  }
+  inputs.forEach((k) => $('#' + k).addEventListener('input', (e) => { S[k] = e.target.value; render(); }));
+  checks.forEach((k) => $('#' + k).addEventListener('change', (e) => { S[k] = e.target.checked; render(); }));
+  segs.forEach((k) => $('#' + k).addEventListener('click', (e) => {
+    if (!e.target.dataset || e.target.dataset.v === undefined) return;
+    S[k] = e.target.dataset.v; syncControls(); render();
+  }));
+  ['cats', 'lics'].forEach((k) => $('#' + k).addEventListener('change', () => {
+    S[k] = [...document.querySelectorAll(`#${k} input:checked`)].map((i) => i.value); render();
+  }));
+  $('#durPresets').addEventListener('click', (e) => {
+    if (!e.target.matches('button')) return;
+    S.durMin = e.target.dataset.min; S.durMax = e.target.dataset.max; syncControls(); render();
+  });
+  document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { S.view = t.dataset.view; render(); }));
+  $('#reset').addEventListener('click', () => { S = { ...defaults(), view: S.view }; syncControls(); render(); });
+
+  $('#out').addEventListener('click', (e) => {
+    const star = e.target.closest('[data-star]');
+    if (star) {
+      const k = star.dataset.star; mine.has(k) ? mine.delete(k) : mine.add(k);
+      store.set('rp.mine', [...mine]); render(); return;
+    }
+    const tog = e.target.closest('[data-toggle]');
+    if (tog) { const id = Number(tog.dataset.toggle); expanded.has(id) ? expanded.delete(id) : expanded.add(id); render(); }
+  });
+  $('#out').addEventListener('change', (e) => {
+    const k = e.target.dataset.own; if (!k) return;
+    e.target.checked ? garage[k].add(e.target.value) : garage[k].delete(e.target.value);
+    store.set('rp.' + k, [...garage[k]]);
+    // update header counts only (a full re-render would lose scroll position)
+    document.querySelectorAll('.garage h3').forEach((h, i) => {
+      const kind = i ? 'tracks' : 'cars'; h.textContent = `${i ? 'Tracks' : 'Cars'} I own (${garage[kind].size}/${(i ? allTracks : allCars).length})`;
+    });
+  });
+
+  // ---------- exports ----------
+  const download = (name, text, type) => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $('#csv').addEventListener('click', () => {
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['Series', 'License', 'Category', 'Week', 'Week start', 'Track', 'Config', 'Laps', 'Minutes', 'Est. duration (min)', 'Setup', 'Rain possible', 'Races'].map(q).join(',')];
+    lastFlat.forEach(({ s, w }) => lines.push([s.name, s.license, CATS[s.category], w.week, w.start, w.track, w.config, w.laps, w.minutes, w.estMinutes,
+      s.fixedSetup ? 'Fixed' : 'Open', w.rain ? 'yes' : 'no', s.sessions.raw || freqText(s)].map(q).join(',')));
+    download('race-planner.csv', lines.join('\n'), 'text/csv');
+  });
+  $('#ics').addEventListener('click', () => {
+    const d = (iso) => iso.replace(/-/g, '');
+    const plus7 = (iso) => new Date(Date.parse(iso) + 7 * 864e5).toISOString().slice(0, 10);
+    const ev = lastFlat.map(({ s, w }) => ['BEGIN:VEVENT', `UID:${s.id}-${w.week}@race-planner`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
+      `DTSTART;VALUE=DATE:${d(w.start)}`, `DTEND;VALUE=DATE:${d(plus7(w.start))}`,
+      `SUMMARY:${s.name} – ${w.track} (${w.minutes != null ? w.minutes + ' min' : '~' + w.estMinutes + ' min'})`,
+      `DESCRIPTION:${freqText(s)}`, 'END:VEVENT'].join('\r\n'));
+    download('my-schedule.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//race-planner//EN', ...ev, 'END:VCALENDAR'].join('\r\n'), 'text/calendar');
+  });
+  $('#share').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.href); $('#share').textContent = 'Copied!'; }
+    catch { prompt('Copy this link:', location.href); }
+    setTimeout(() => { $('#share').textContent = 'Copy share link'; }, 1500);
+  });
+
+  syncControls();
+  render();
+})();

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race Planner – iRacing schedule with duration filters</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Race Planner</h1>
+    <p class="sub" id="seasonLabel"></p>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-view="series">All series</button>
+    <button class="tab" data-view="week">By week</button>
+    <button class="tab" data-view="mine">My schedule <span id="mineCount" class="pill">0</span></button>
+    <button class="tab" data-view="garage">My garage</button>
+  </nav>
+</header>
+
+<div class="layout">
+  <aside class="filters" id="filters">
+    <div class="frow">
+      <input type="search" id="q" placeholder="Search series, car, track…">
+    </div>
+
+    <details open><summary>Race duration</summary>
+      <div class="range2">
+        <label>Min <input type="number" id="durMin" min="0" step="5" placeholder="0"> min</label>
+        <label>Max <input type="number" id="durMax" min="0" step="5" placeholder="∞"> min</label>
+      </div>
+      <div class="chips" id="durPresets">
+        <button data-min="" data-max="20">≤ 20 min</button>
+        <button data-min="20" data-max="45">20–45</button>
+        <button data-min="45" data-max="90">45–90</button>
+        <button data-min="90" data-max="">90+</button>
+        <button data-min="" data-max="">Any</button>
+      </div>
+      <label class="chk"><input type="checkbox" id="durAllWeeks"> Every week must match</label>
+      <label class="chk"><input type="checkbox" id="durExactOnly"> Timed races only (no lap estimates)</label>
+    </details>
+
+    <details open><summary>Race format</summary>
+      <div class="seg" id="fmt">
+        <button data-v="" class="on">Any</button><button data-v="laps">Lap limit</button><button data-v="time">Timed</button>
+      </div>
+      <div class="seg" id="setup">
+        <button data-v="" class="on">Any setup</button><button data-v="fixed">Fixed</button><button data-v="open">Open</button>
+      </div>
+      <div class="seg" id="ranked">
+        <button data-v="" class="on">All</button><button data-v="official">Official</button><button data-v="unranked">Unranked</button>
+      </div>
+      <div class="seg" id="multi">
+        <button data-v="" class="on">Any class</button><button data-v="single">Single</button><button data-v="multi">Multiclass</button>
+      </div>
+      <div class="seg" id="rain">
+        <button data-v="" class="on">Any weather</button><button data-v="dry">Dry only</button><button data-v="rain">Rain possible</button>
+      </div>
+      <div class="seg" id="team">
+        <button data-v="" class="on">Solo &amp; team</button><button data-v="solo">Solo</button><button data-v="team">Team</button>
+      </div>
+    </details>
+
+    <details open><summary>Category</summary>
+      <div class="checks" id="cats"></div>
+    </details>
+
+    <details open><summary>License</summary>
+      <div class="checks row" id="lics"></div>
+    </details>
+
+    <details open><summary>When can you race?</summary>
+      <label>Races at least every
+        <select id="freq">
+          <option value="">any interval</option>
+          <option value="30">30 min</option>
+          <option value="60">1 hour</option>
+          <option value="120">2 hours</option>
+        </select>
+      </label>
+      <div class="range2">
+        <label>From <input type="time" id="tFrom" step="900"></label>
+        <label>To <input type="time" id="tTo" step="900"></label>
+      </div>
+      <p class="hint">Your local time (<span id="tzName"></span>). Shows series with a start in this window.</p>
+    </details>
+
+    <details><summary>Car &amp; track</summary>
+      <label>Car <select id="car"><option value="">Any car</option></select></label>
+      <label>Track <select id="track"><option value="">Any track</option></select></label>
+      <label class="chk"><input type="checkbox" id="ownedOnly"> Only content I own (My garage)</label>
+    </details>
+
+    <details open><summary>Week</summary>
+      <select id="week"></select>
+    </details>
+
+    <button id="reset" class="ghost">Reset filters</button>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <span id="resultCount"></span>
+      <label>Sort
+        <select id="sort">
+          <option value="name">Name</option>
+          <option value="durAsc">Shortest race</option>
+          <option value="durDesc">Longest race</option>
+          <option value="lic">License</option>
+          <option value="freq">Most frequent</option>
+          <option value="next">Next start</option>
+        </select>
+      </label>
+      <button id="share" class="ghost">Copy share link</button>
+      <button id="csv" class="ghost">Export CSV</button>
+      <button id="ics" class="ghost" hidden>Export .ics</button>
+    </div>
+    <div id="out"></div>
+  </main>
+</div>
+
+<footer>Independent community tool. Not affiliated with iRacing. Confirm event details in the iRacing UI.
+  Race durations marked <b>~</b> are estimated from lap limit × typical lap time.</footer>
+
+<script src="data/schedule.js"></script>
+<script src="data/demo-data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
