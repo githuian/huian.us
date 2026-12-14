@@ -6,6 +6,12 @@ external links (Inventory at inventory.huian.us, the Chess Coach Chrome
 extension). `privacy/index.html` is the privacy policy used by the Play
 Store, App Store and Chrome Web Store listings.
 
+## Race Planner data
+
+`apps/RacePlanner/data/schedule.js` is generated from iRacing's season
+schedule PDF by `apps/RacePlanner/tools/parse_schedule_pdf.py`; see
+`apps/RacePlanner/tools/README.md` for the per-season steps and checks.
+
 ## Deploy
 
 Every push to `main` is deployed by GitHub Actions: the "Deploy static

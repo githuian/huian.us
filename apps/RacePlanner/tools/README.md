@@ -1,0 +1,29 @@
+# Race Planner data tools
+
+The app reads `../data/schedule.js`, built from the season schedule PDF iRacing posts on its forums
+(e.g. "2027 Season 1 Preliminary Schedule PDF", forums.iracing.com/discussion/102543; needs an iRacing login).
+
+## New season
+```
+pip install pypdf
+python3 apps/RacePlanner/tools/parse_schedule_pdf.py ~/Downloads/2027S2.pdf
+```
+It writes `apps/RacePlanner/data/schedule.js` and prints a summary. Check that:
+- the series count matches the PDF's table of contents,
+- "weeks without a race length" and "series without parsed start times" are both 0.
+
+If either list is not empty, the PDF has a new wording: look at that series in the PDF and extend
+`parse_length()` or `parse_sessions()`. Then open the app locally (`python3 -m http.server` from the repo root,
+go to /apps/RacePlanner/) and deploy like any other change (patch version bump).
+
+## What gets parsed
+- Per series: category and class (from the PDF's table of contents, since the body sometimes puts a section
+  heading too early), cars, fixed/open, team racing, multiclass ("Grid by class"), race frequency
+  (repeating interval or fixed GMT times; the original text is kept in `sessions.raw`).
+- Per week: dates, track/config, per-week cars, lap or time limit (dirt heat races use the feature length),
+  rain possible, standing/rolling start.
+
+## Duration estimates
+Timed races use their exact length. Lap races get an estimate shown with `~`:
+laps × track length ÷ a typical speed for the category (ovals scale with track length), +8%.
+Track lengths live in `track_lengths.py`; they're approximate, so add or fix entries to improve the estimates.
