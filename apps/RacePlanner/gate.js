@@ -7,7 +7,7 @@
 
   firebase.initializeApp({
     apiKey: 'AIzaSyCfXjsPDs3cSRN1GbS8iDy0zOxR8sCkNH4',
-    authDomain: 'mycp-558e0.firebaseapp.com',
+    authDomain: 'huian.us', // sign-in pages served from /__/auth/ here, so phones don't lose the sign-in state
     projectId: 'mycp-558e0',
     appId: '1:852453665959:web:b73708fd83577e48a07f82',
   });

@@ -12,6 +12,21 @@ Store, App Store and Chrome Web Store listings.
 schedule PDF by `apps/RacePlanner/tools/parse_schedule_pdf.py`; see
 `apps/RacePlanner/tools/README.md` for the per-season steps and checks.
 
+## Race Planner sign-in
+
+`apps/RacePlanner/gate.js` lets only the owner's Firebase account ID (in
+`OWNER_UIDS`) into Race Planner, through Google sign-in on the `mycp-558e0`
+Firebase project that ClipShare also uses. Its `authDomain` is `huian.us`,
+and `__/auth/` holds copies of Firebase's sign-in helper files (from
+`https://mycp-558e0.firebaseapp.com/__/auth/handler`, `handler.js`,
+`experiments.js`, `iframe` and `iframe.js`; the two pages saved as `.html`).
+Without them, phone browsers fail the sign-in with "missing initial state".
+`https://huian.us/__/auth/handler` must stay an authorized redirect URI on
+the project's Google OAuth web client.
+
+When `app.js`, `gate.js` or `styles.css` change, bump their `?v=` tags
+(`gate.js` lists app.js's) so browsers don't keep the old files.
+
 ## Deploy
 
 Every push to `main` is deployed by GitHub Actions: the "Deploy static
