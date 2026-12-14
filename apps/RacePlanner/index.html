@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Race Planner – iRacing schedule with duration filters</title>
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=1.3.2">
 </head>
 <body>
 <header class="top">
@@ -21,7 +21,11 @@
 </header>
 
 <div class="layout">
-  <aside class="filters" id="filters">
+  <aside class="filters" id="filters" aria-label="Filters">
+    <div class="sheet-head">
+      <b>Filters</b>
+      <button type="button" id="closeFilters" class="icon-btn" aria-label="Close filters">✕</button>
+    </div>
     <div class="frow">
       <input type="search" id="q" placeholder="Search series, car, track…">
     </div>
@@ -97,13 +101,26 @@
       <select id="week"></select>
     </details>
 
-    <button id="reset" class="ghost">Reset filters</button>
+    <div class="sheet-foot">
+      <button id="reset" class="ghost">Reset filters</button>
+      <button id="showResults" class="primary">Show results</button>
+    </div>
   </aside>
+  <div id="scrim"></div>
 
   <main>
+    <div class="mbar">
+      <button type="button" id="openFilters" class="ghost">⚙︎ Filters <span id="fCount" class="pill" hidden></span></button>
+      <div class="chips" id="quickDur">
+        <button data-min="" data-max="20">≤ 20 min</button>
+        <button data-min="20" data-max="45">20–45</button>
+        <button data-min="45" data-max="90">45–90</button>
+        <button data-min="90" data-max="">90+</button>
+      </div>
+    </div>
     <div class="toolbar">
       <span id="resultCount"></span>
-      <label>Sort
+      <label><span class="long">Sort</span>
         <select id="sort">
           <option value="name">Name</option>
           <option value="durAsc">Shortest race</option>
@@ -113,9 +130,9 @@
           <option value="next">Next start</option>
         </select>
       </label>
-      <button id="share" class="ghost">Copy share link</button>
-      <button id="csv" class="ghost">Export CSV</button>
-      <button id="ics" class="ghost" hidden>Export .ics</button>
+      <button id="share" class="ghost"><span class="long">Copy </span>Share<span class="long"> link</span></button>
+      <button id="csv" class="ghost"><span class="long">Export </span>CSV</button>
+      <button id="ics" class="ghost" hidden><span class="long">Export </span>.ics</button>
     </div>
     <div id="out"></div>
   </main>
@@ -124,8 +141,8 @@
 <footer>Independent community tool. Not affiliated with iRacing. Confirm event details in the iRacing UI.
   Race durations marked <b>~</b> are estimated from lap limit × typical lap time.</footer>
 
-<script src="data/schedule.js"></script>
+<script src="data/schedule.js?v=2027s1"></script>
 <script src="data/demo-data.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=1.3.2"></script>
 </body>
 </html>

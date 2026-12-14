@@ -153,7 +153,13 @@
     return rows.map(({ s, weeks }) => {
       const open = expanded.has(s.id);
       const matchSet = new Set(weeks.map((w) => w.week));
-      const body = open ? `<div class="card-b"><table>
+      const trackTxt = (w) => `${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}`;
+      const mWeeks = s.weeks.map((w) => `<div class="mrow ${matchSet.has(w.week) ? '' : 'dim'} ${inSeasonWeek(w, currentWeek) ? 'cur' : ''}">
+          ${starBtn(s, w)}
+          <div class="mbody"><div class="meta">Week ${w.week} · ${w.start}</div>
+            <div>${trackTxt(w)}</div>${w.cars ? `<div class="meta">${esc(w.cars.join(', '))}</div>` : ''}
+            <div class="mline"><b>${durText(w)}</b>${w.rain ? ' · 🌧 Rain possible' : ''}</div></div></div>`).join('');
+      const body = open ? `<div class="card-b"><div class="mlist">${mWeeks}</div><table class="dtable">
         <tr><th></th><th>Wk</th><th>Starts</th><th>Track</th><th>Length</th><th>Duration</th><th></th></tr>
         ${s.weeks.map((w) => `<tr class="${matchSet.has(w.week) ? '' : 'dim'} ${inSeasonWeek(w, currentWeek) ? 'cur' : ''}">
           <td>${starBtn(s, w)}</td><td>${w.week}</td><td>${w.start}</td>
@@ -163,7 +169,7 @@
       return `<div class="card">
         <div class="card-h" data-toggle="${s.id}">
           ${licBadge(s)}
-          <div><div class="name">${esc(s.name)}</div>
+          <div class="info"><div class="name">${esc(s.name)}</div>
             <div class="meta">${esc(s.cars.join(', '))} · ${freqText(s)}</div></div>
           <div class="tags">${tagList(s)}</div>
           <div class="durcol"><b>${durSummary(weeks)}</b><div class="meta">${S.week === 'all' ? `${weeks.length} wk match` : esc(weeks[0].track)}</div></div>
@@ -171,17 +177,26 @@
     }).join('');
   }
 
+  const nextText = (s) => {
+    const n = nextStartIn(s);
+    return n === Infinity ? '–' : n < 60 ? `in ${n} min` : `in ${Math.floor(n / 60)}h ${n % 60}m`;
+  };
   const flatRows = (rows) => rows.flatMap(({ s, weeks }) => weeks.map((w) => ({ s, w })));
   function renderTable(flat, emptyMsg) {
     if (!flat.length) return `<div class="empty">${emptyMsg}</div>`;
-    return `<div class="card"><div class="card-b" style="border:0"><table>
+    const mlist = flat.map(({ s, w }) => `<div class="mrow">
+        ${starBtn(s, w)}${licBadge(s)}
+        <div class="mbody"><div class="name">${esc(s.name)}</div>
+          <div class="meta">Wk ${w.week} · ${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}</div>
+          <div class="mline"><b>${durText(w)}</b> · ${s.fixedSetup ? 'Fixed' : 'Open'}${w.rain ? ' · 🌧' : ''}</div>
+          <div class="meta">${freqText(s)} · next ${nextText(s)}</div></div></div>`).join('');
+    return `<div class="card"><div class="mlist">${mlist}</div><div class="card-b dtable" style="border:0"><table>
       <tr><th></th><th>Lic</th><th>Series</th><th>Wk</th><th>Track</th><th>Duration</th><th>Setup</th><th>Rain</th><th>Races</th><th>Next start</th></tr>
       ${flat.map(({ s, w }) => {
-        const n = nextStartIn(s);
         return `<tr><td>${starBtn(s, w)}</td><td>${licBadge(s)}</td><td>${esc(s.name)}</td><td>${w.week}</td>
         <td>${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}</td><td>${durText(w)}</td>
         <td>${s.fixedSetup ? 'Fixed' : 'Open'}</td><td>${w.rain ? '🌧' : ''}</td><td>${freqText(s)}</td>
-        <td>${n === Infinity ? '–' : n < 60 ? `in ${n} min` : `in ${Math.floor(n / 60)}h ${n % 60}m`}</td></tr>`;
+        <td>${nextText(s)}</td></tr>`;
       }).join('')}
     </table></div></div>`;
   }
@@ -198,7 +213,7 @@
     location.replace('#' + encodeURIComponent(JSON.stringify(S)));
     document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.view === S.view));
     $('#mineCount').textContent = mine.size;
-    $('#filters').style.display = S.view === 'garage' ? 'none' : '';
+
     $('#ics').hidden = S.view !== 'mine';
     const rows = results().sort(sorters[S.sort] || sorters.name);
     let html;
@@ -220,6 +235,20 @@
       $('#resultCount').textContent = '';
     }
     $('#out').innerHTML = html;
+    const n = activeFilterCount();
+    $('#fCount').textContent = n ? n : '';
+    $('#fCount').hidden = !n;
+    $('#showResults').textContent = `Show ${$('#resultCount').textContent || 'results'}`;
+    document.querySelectorAll('[data-min]').forEach((b) => b.classList.toggle('on',
+      (b.dataset.min || '') === (S.durMin || '') && (b.dataset.max || '') === (S.durMax || '') && !!(b.dataset.min || b.dataset.max)));
+    document.body.classList.toggle('garage-view', S.view === 'garage');
+  }
+  // number of filters that differ from the defaults (view, week and sort don't count)
+  function activeFilterCount() {
+    const d = defaults();
+    return Object.keys(d).filter((k) => !['view', 'week', 'sort', 'durMax', 'tTo'].includes(k))
+      .map((k) => (k === 'durMin' ? [S.durMin || S.durMax, ''] : k === 'tFrom' ? [S.tFrom || S.tTo, ''] : [S[k], d[k]]))
+      .filter(([v, dv]) => JSON.stringify(v) !== JSON.stringify(dv)).length;
   }
 
   // ---------- controls wiring ----------
@@ -252,10 +281,20 @@
   ['cats', 'lics'].forEach((k) => $('#' + k).addEventListener('change', () => {
     S[k] = [...document.querySelectorAll(`#${k} input:checked`)].map((i) => i.value); render();
   }));
-  $('#durPresets').addEventListener('click', (e) => {
-    if (!e.target.matches('button')) return;
-    S.durMin = e.target.dataset.min; S.durMax = e.target.dataset.max; syncControls(); render();
-  });
+  ['#durPresets', '#quickDur'].forEach((sel) => $(sel).addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-min]'); if (!b) return;
+    S.durMin = b.dataset.min; S.durMax = b.dataset.max; syncControls(); render();
+  }));
+  // phone layout: filters live in a slide-up sheet
+  const sheet = (open) => {
+    document.body.classList.toggle('sheet-open', open);
+    $('#filters').setAttribute('aria-hidden', String(!open && matchMedia('(max-width: 760px)').matches));
+  };
+  $('#openFilters').addEventListener('click', () => sheet(true));
+  $('#closeFilters').addEventListener('click', () => sheet(false));
+  $('#showResults').addEventListener('click', () => { sheet(false); $('main').scrollIntoView(); });
+  $('#scrim').addEventListener('click', () => sheet(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') sheet(false); });
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { S.view = t.dataset.view; render(); }));
   $('#reset').addEventListener('click', () => { S = { ...defaults(), view: S.view }; syncControls(); render(); });
 
@@ -301,9 +340,15 @@
     download('my-schedule.ics', ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//race-planner//EN', ...ev, 'END:VCALENDAR'].join('\r\n'), 'text/calendar');
   });
   $('#share').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(location.href); $('#share').textContent = 'Copied!'; }
+    const btn = $('#share'), label = btn.innerHTML;
+    // phones: use the native share sheet when there is one
+    if (navigator.share && matchMedia('(max-width: 760px)').matches) {
+      try { await navigator.share({ title: 'Race Planner', url: location.href }); } catch { /* cancelled */ }
+      return;
+    }
+    try { await navigator.clipboard.writeText(location.href); btn.textContent = 'Copied!'; }
     catch { prompt('Copy this link:', location.href); }
-    setTimeout(() => { $('#share').textContent = 'Copy share link'; }, 1500);
+    setTimeout(() => { btn.innerHTML = label; }, 1500);
   });
 
   syncControls();
