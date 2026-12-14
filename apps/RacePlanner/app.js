@@ -123,17 +123,21 @@
     car: '', track: '', ownedOnly: false, starredOnly: false, week: String(currentWeek), sort: 'name', rain: '', team: '',
   });
   let S = defaults();
-  // Filters come from the address (a shared link) first, else from the last visit on this browser.
+  // Filters come from a Share link (#share=…) first, else from the saved filters (your account, via gate.js).
+  // The page keeps its own filters in the address too (#…), but a refresh or reopened tab mustn't let that
+  // stale copy beat the saved ones, so a plain #… is only used when nothing is saved yet (old shared links).
   // A saved week that was "the current week" back then moves on to this week's number.
-  let fromHash = false;
-  try { if (location.hash.length > 1) { S = { ...S, ...JSON.parse(decodeURIComponent(location.hash.slice(1))) }; fromHash = true; } } catch { /* ignore bad hash */ }
-  if (!fromHash) {
-    const saved = store.get('rp.filters', null);
-    if (saved && saved.S && typeof saved.S === 'object') {
-      S = { ...S, ...saved.S };
-      if (S.week === String(saved.currentWeek)) S.week = String(currentWeek);
-    }
-  }
+  const SHARE = 'share=';
+  const parseHash = (h) => { try { return JSON.parse(decodeURIComponent(h)); } catch { return null; } };
+  const hash = location.hash.slice(1);
+  const saved = store.get('rp.filters', null);
+  const shared = hash.startsWith(SHARE) ? parseHash(hash.slice(SHARE.length)) : null;
+  if (shared) S = { ...S, ...shared };
+  else if (saved && saved.S && typeof saved.S === 'object') {
+    S = { ...S, ...saved.S };
+    if (S.week === String(saved.currentWeek)) S.week = String(currentWeek);
+  } else if (hash) S = { ...S, ...(parseHash(hash) || {}) };
+  const shareUrl = () => `${location.origin}${location.pathname}${location.search}#${SHARE}${encodeURIComponent(JSON.stringify(S))}`;
   // saved only when something changed; savedAt lets a browser's first account sync keep the newest set
   let lastSavedFilters = '';
   const saveFilters = () => {
@@ -472,11 +476,11 @@
     const btn = $('#share'), label = btn.innerHTML;
     // phones: use the native share sheet when there is one
     if (navigator.share && matchMedia('(max-width: 760px)').matches) {
-      try { await navigator.share({ title: 'Race Planner', url: location.href }); } catch { /* cancelled */ }
+      try { await navigator.share({ title: 'Race Planner', url: shareUrl() }); } catch { /* cancelled */ }
       return;
     }
-    try { await navigator.clipboard.writeText(location.href); btn.textContent = 'Copied!'; }
-    catch { prompt('Copy this link:', location.href); }
+    try { await navigator.clipboard.writeText(shareUrl()); btn.textContent = 'Copied!'; }
+    catch { prompt('Copy this link:', shareUrl()); }
     setTimeout(() => { btn.innerHTML = label; }, 1500);
   });
 

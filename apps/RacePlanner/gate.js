@@ -3,7 +3,7 @@
 (() => {
   // Firebase account IDs (uid) allowed in. A signed-in account that isn't listed sees its own ID, to add here.
   const OWNER_UIDS = ['Sew5QpvqkObtxa5oRfgyxnJeMv02'];
-  const APP_SCRIPTS = ['data/schedule.js?v=2027s1', 'data/demo-data.js', 'app.js?v=1.9.0'];
+  const APP_SCRIPTS = ['data/schedule.js?v=2027s1', 'data/demo-data.js', 'app.js?v=1.9.1'];
 
   firebase.initializeApp({
     apiKey: 'AIzaSyCfXjsPDs3cSRN1GbS8iDy0zOxR8sCkNH4',
@@ -62,7 +62,24 @@
       return ref.update(up).catch((e) => console.warn('Race Planner: saving to your account failed', e));
     };
     addEventListener('pagehide', flush);
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+    // Leaving the tab saves; coming back checks the account, and reloads if another device changed something
+    // (app.js reads its data only at start). Nothing reloads while this tab has unsaved changes of its own.
+    let checking = false;
+    document.addEventListener('visibilitychange', async () => {
+      if (document.visibilityState === 'hidden') return flush();
+      if (checking || timer || Object.keys(pending).length) return;
+      checking = true;
+      try {
+        const snap = await ref.once('value');
+        const changed = [];
+        snap.forEach((c) => { if (KEYS.includes('rp.' + c.key) && localStorage.getItem('rp.' + c.key) !== c.val()) changed.push(c.key); });
+        if (changed.length && !timer && !Object.keys(pending).length) location.replace(location.pathname + location.search);
+      } catch (e) {
+        console.warn('Race Planner: could not check your account for changes', e);
+      } finally {
+        checking = false;
+      }
+    });
     return {
       flush,
       // called by app.js after every local save; batched so typing in search doesn't write on each key
