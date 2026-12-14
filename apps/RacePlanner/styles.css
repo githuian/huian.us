@@ -52,7 +52,7 @@ main { padding: 14px 20px; min-width: 0; }
 #resultCount { margin-right: auto; color: var(--muted); }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
-.card-h { display: grid; grid-template-columns: 34px 1fr auto auto; gap: 12px; align-items: center; padding: 10px 12px; cursor: pointer; }
+.card-h { display: grid; grid-template-columns: 34px 1fr auto auto auto; gap: 12px; align-items: center; padding: 10px 12px; cursor: pointer; }
 .lic { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; font-weight: 700; color: #111; }
 .lic.R { background: var(--R); } .lic.D { background: var(--D); } .lic.C { background: var(--C); } .lic.B { background: var(--B); } .lic.A { background: var(--A); color: #fff; }
 .name { font-weight: 600; }
@@ -70,6 +70,8 @@ tr.dim td { opacity: .35; }
 tr.cur td { background: rgba(59,130,246,.08); }
 .star { background: none; border: none; cursor: pointer; font-size: 16px; color: var(--muted); padding: 0 4px; }
 .star.on { color: #ffc53d; }
+.star.part { color: #ffc53d; opacity: .5; }
+.sstar { font-size: 20px; }
 .empty { color: var(--muted); padding: 40px; text-align: center; }
 .est { color: var(--muted); }
 .garage { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
@@ -139,11 +141,12 @@ body.garage-view .layout { grid-template-columns: 1fr; }
   .checks input, label.chk input { width: 20px; height: 20px; }
 
   /* series cards: name gets the full width, tags under it */
-  .card-h { grid-template-columns: 30px 1fr auto; grid-template-areas: "lic info dur" "lic tags tags";
+  .card-h { grid-template-columns: 30px 1fr auto auto; grid-template-areas: "lic info dur sstar" "lic tags tags tags";
     gap: 6px 10px; padding: 10px; }
   .card-h > .lic { grid-area: lic; align-self: start; }
   .card-h > .info { grid-area: info; min-width: 0; }
   .card-h > .tags { grid-area: tags; justify-content: flex-start; }
+  .card-h > .sstar { grid-area: sstar; align-self: start; }
   .card-h > .durcol { grid-area: dur; min-width: 0; max-width: 110px; }
   .durcol b { font-size: 14px; }
   .durcol .meta { word-break: break-word; }

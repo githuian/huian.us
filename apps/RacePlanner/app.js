@@ -218,6 +218,13 @@
     const k = `${s.id}:${w.week}`;
     return `<button class="star ${mine.has(k) ? 'on' : ''}" data-star="${esc(k)}" title="Add to My schedule">${mine.has(k) ? '★' : '☆'}</button>`;
   };
+  // One star for the whole series: filled when every week is starred, faded when only some are.
+  const seriesStarBtn = (s) => {
+    const n = s.weeks.filter((w) => mine.has(`${s.id}:${w.week}`)).length, all = n === s.weeks.length;
+    const title = all ? 'Remove every week of this series from My schedule'
+      : `Add every week of this series to My schedule${n ? ` (${n}/${s.weeks.length} weeks starred)` : ''}`;
+    return `<button class="star sstar ${all ? 'on' : n ? 'part' : ''}" data-star-series="${esc(s.id)}" title="${title}" aria-label="${title}">${n ? '★' : '☆'}</button>`;
+  };
   const durSummary = (weeks) => {
     if (weeks.length === 1) return durText(weeks[0]);
     const m = weeks.map((w) => w.estMinutes);
@@ -253,6 +260,7 @@
             <div class="meta">${esc(s.cars.join(', '))} · ${freqText(s)}</div></div>
           <div class="tags">${tagList(s)}</div>
           <div class="durcol"><b>${durSummary(weeks)}</b><div class="meta">${S.week === 'all' ? `${weeks.length} wk match` : esc(weeks[0].track)}</div></div>
+          ${seriesStarBtn(s)}
         </div>${body}</div>`;
     }).join('');
   }
@@ -392,6 +400,16 @@
     if (star) {
       const k = star.dataset.star; mine.has(k) ? mine.delete(k) : mine.add(k);
       store.set('rp.mine', [...mine]); render(); return;
+    }
+    const sstar = e.target.closest('[data-star-series]');
+    if (sstar) {
+      const s = DATA.series.find((x) => String(x.id) === sstar.dataset.starSeries);
+      if (s) {
+        const keys = s.weeks.map((w) => `${s.id}:${w.week}`), all = keys.every((k) => mine.has(k));
+        keys.forEach((k) => (all ? mine.delete(k) : mine.add(k)));
+        store.set('rp.mine', [...mine]); render();
+      }
+      return;
     }
     const tog = e.target.closest('[data-toggle]');
     if (tog) { const id = tog.dataset.toggle; expanded.has(id) ? expanded.delete(id) : expanded.add(id); render(); }
