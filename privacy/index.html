@@ -130,10 +130,10 @@
   <h2>Race Planner</h2>
   <ul>
     <li>Race Planner is private to its developer. Opening it asks you to sign in with Google through Firebase Authentication, a Google service. Google receives your sign-in and Firebase keeps a record of the account (its ID, name, email address and profile picture). Accounts other than the developer's are shown their account ID and nothing else. To have the record deleted, write to the address below.</li>
-    <li>Race Planner shows a copy of the iRacing season schedule that is part of the page itself. It doesn't sign in to iRacing or send what you do in the app anywhere.</li>
-    <li>The races you star (My schedule) and the cars and tracks you mark as owned (My garage) are saved in your browser's local storage. They never leave your device, and clearing your browser data removes them.</li>
-    <li>Your filters are kept in the page address, so a link you share includes them. They are also saved in your browser's local storage, so they are still set next time; “Reset” clears them.</li>
-    <li>If you import a schedule from a URL (or open a link that includes one), your browser downloads it directly from that address; that site sees the request like any other visit. The URL is saved in your browser's local storage so the schedule stays loaded, and is part of links you share. Choosing “Use built-in schedule” removes it.</li>
+    <li>Race Planner shows a copy of the iRacing season schedule that is part of the page itself. It doesn't sign in to iRacing.</li>
+    <li>The races you star (My schedule), the cars and tracks you mark as owned (My garage) and your filters are saved to your account in Firebase Realtime Database, a Google service, so they follow you to any device you sign in on. Only your signed-in account can read or change them. A copy is also kept in your browser's local storage, so the app opens quickly and works when the database can't be reached.</li>
+    <li>Your filters are also kept in the page address, so a link you share includes them. “Reset” sets them back to the defaults.</li>
+    <li>If you import a schedule from a URL (or open a link that includes one), your browser downloads it directly from that address; that site sees the request like any other visit. The URL is saved to your account and your browser's local storage so the schedule stays loaded, and is part of links you share. Choosing “Use built-in schedule” removes it.</li>
   </ul>
 
   <h2>Services we rely on</h2>
@@ -154,6 +154,7 @@
   <ul>
     <li><strong>Inventory:</strong> delete any item or container in the app. To delete a sign-in record or all data, email us and we'll remove it within 30 days.</li>
     <li><strong>ClipShare:</strong> use the delete button on any post.</li>
+    <li><strong>Race Planner:</strong> unstar races and clear your garage in the app. To delete everything saved to your account, email us and we'll remove it within 30 days.</li>
     <li><strong>Local data:</strong> clear your browser's site data, or uninstall the app.</li>
   </ul>
 
@@ -161,7 +162,7 @@
   <p>These apps are not directed at children under 13, and we do not knowingly collect personal information from them. If you believe a child has provided personal information, contact us and we'll delete it.</p>
 
   <h2>Security</h2>
-  <p>Data is sent over encrypted HTTPS connections. Inventory data is protected by server-side rules that allow only the owner's verified account. ClipShare is public by design, as described above.</p>
+  <p>Data is sent over encrypted HTTPS connections. Inventory and Race Planner data are protected by server-side rules that allow only the owner's verified account. ClipShare is public by design, as described above.</p>
 
   <h2>Changes to this policy</h2>
   <p>When an app changes what it collects, this page is updated and the effective date above changes with it.</p>

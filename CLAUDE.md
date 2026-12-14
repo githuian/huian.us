@@ -24,6 +24,14 @@ Without them, phone browsers fail the sign-in with "missing initial state".
 `https://huian.us/__/auth/handler` must stay an authorized redirect URI on
 the project's Google OAuth web client.
 
+Stars, garage, filters and the imported schedule URL sync to the signed-in
+account at `raceplanner/<uid>/data/<key>` in the project's Realtime Database
+(each value a JSON string); `gate.js` pulls them into local storage before
+loading `app.js`, and `app.js`'s `store.set` pushes changes back. The
+database rules for the whole project, ClipShare's included, are in
+`apps/ClipShare/database.rules.json`; deploy them from `apps/ClipShare` with
+`firebase deploy --only database`.
+
 When `app.js`, `gate.js` or `styles.css` change, bump their `?v=` tags
 (`gate.js` lists app.js's) so browsers don't keep the old files.
 

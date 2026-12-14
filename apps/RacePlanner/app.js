@@ -11,7 +11,10 @@
   // ---------- persistent user data ----------
   const store = {
     get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
-    set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+    set: (k, v) => {
+      localStorage.setItem(k, JSON.stringify(v));
+      if (window.RP_CLOUD) window.RP_CLOUD.set(k, v); // also saved to your account (gate.js)
+    },
   };
   // ---------- schedule source: built-in, or JSON from a URL (?schedule=… or the last one imported) ----------
   const MAX_BYTES = 10 * 1024 * 1024;
@@ -131,7 +134,14 @@
       if (S.week === String(saved.currentWeek)) S.week = String(currentWeek);
     }
   }
-  const saveFilters = () => store.set('rp.filters', { S, currentWeek });
+  // saved only when something changed; savedAt lets a browser's first account sync keep the newest set
+  let lastSavedFilters = '';
+  const saveFilters = () => {
+    const key = JSON.stringify([S, currentWeek]);
+    if (key === lastSavedFilters) return;
+    lastSavedFilters = key;
+    store.set('rp.filters', { S, currentWeek, savedAt: Date.now() });
+  };
 
   // ---------- session time helpers ----------
   const dailyStartsUtc = (s) => {
@@ -497,8 +507,9 @@
       $('#doImport').disabled = false;
     }
   });
-  $('#useBuiltin').addEventListener('click', () => {
-    localStorage.removeItem('rp.scheduleUrl');
+  $('#useBuiltin').addEventListener('click', async () => {
+    store.set('rp.scheduleUrl', '');
+    if (window.RP_CLOUD) await window.RP_CLOUD.flush(); // save it to your account before the page reloads
     location.href = location.pathname;
   });
 

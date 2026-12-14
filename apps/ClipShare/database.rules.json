@@ -17,6 +17,20 @@
           ".validate": "newData.hasChildren(['name', 'size', 'type', 'url', 'storagePath', 'uploadedAt']) && newData.child('name').isString() && newData.child('name').val().length < 500 && newData.child('size').isNumber() && newData.child('size').val() <= 52428800 && newData.child('type').isString() && newData.child('url').isString() && newData.child('storagePath').isString() && newData.child('uploadedAt').val() === now"
         }
       }
+    },
+    "raceplanner": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "data": {
+          "$key": {
+            ".validate": "($key === 'mine' || $key === 'cars' || $key === 'tracks' || $key === 'filters' || $key === 'scheduleUrl') && newData.isString() && newData.val().length <= 200000"
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
     }
   }
 }
