@@ -1,12 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="rp-locked">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Race Planner – iRacing schedule with duration filters</title>
-<link rel="stylesheet" href="styles.css?v=1.5.1">
+<link rel="stylesheet" href="styles.css?v=1.6.0">
 </head>
 <body>
+<div id="gate" class="gate" hidden>
+  <h1>Race Planner</h1>
+  <p id="gateMsg">Checking sign-in…</p>
+  <button type="button" id="gateSignIn" class="gate-btn" hidden>Sign in with Google</button>
+  <button type="button" id="gateSignOut" class="gate-btn secondary" hidden>Sign out</button>
+</div>
 <header class="top">
   <div>
     <h1>Race Planner</h1>
@@ -160,8 +166,9 @@
 <footer>Independent community tool. Not affiliated with iRacing. Confirm event details in the iRacing UI.
   Race durations marked <b>~</b> are estimated from lap limit × typical lap time.</footer>
 
-<script src="data/schedule.js?v=2027s1"></script>
-<script src="data/demo-data.js"></script>
-<script src="app.js?v=1.5.1"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<!-- gate.js loads the schedule data and app.js once the owner is signed in -->
+<script src="gate.js?v=1.6.0"></script>
 </body>
 </html>
