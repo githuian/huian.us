@@ -42,6 +42,17 @@ RE_SIMDATE = re.compile(r'^\(\d{4}-\d{2}-\d{2} \d{2}:\d{2} .*\)$')
 WORDNUM = {'thirty': 30, 'fifteen': 15, 'twenty': 20, 'forty-five': 45}
 
 
+def series_key(name):
+    """A series name's words without its season ("2027 Season 1"), ignoring order, case and punctuation."""
+    return frozenset(re.findall(r"[a-z0-9']+", re.sub(r'\b20\d\d\b|\bseason\s*\d*', ' ', name, flags=re.I).lower()))
+
+
+# Series with fixed setups that don't say "Fixed" in their name (the PDF doesn't mark them); see fixed_setup.txt.
+FIXED_SETUP = {series_key(line) for line in
+               (Path(__file__).resolve().parent / 'fixed_setup.txt').read_text(encoding='utf-8').splitlines()
+               if line.strip() and not line.startswith('#')}
+
+
 def page_lines(pdf_path):
     """All text lines, minus the TOC and the page-number line at the bottom of each page."""
     lines = []
@@ -201,7 +212,7 @@ def parse(pdf_path):
             'id': n + 1, 'name': re.sub(r'\s+', ' ', name),
             'category': cat, 'license': lic,
             'official': cat != 'unranked',
-            'fixedSetup': bool(re.search(r'\bfixed\b', name, re.I)),
+            'fixedSetup': bool(re.search(r'\bfixed\b', name, re.I)) or series_key(name) in FIXED_SETUP,
             'multiclass': 'Grid by class' in all_cond,
             'team': 'Team racing' in lines[li],
             'cars': cars,
@@ -234,6 +245,8 @@ def main():
     print(f'Wrote {out}: {len(series)} series, {n_weeks} race weeks')
     print(f'  weeks without a race length: {len(no_len)}', no_len[:10])
     print(f'  series without parsed start times: {len(no_freq)}', no_freq)
+    unused = FIXED_SETUP - {series_key(s['name']) for s in series}
+    print(f'  fixed_setup.txt names not in this PDF: {len(unused)}', [' '.join(sorted(k)) for k in unused])
 
 
 if __name__ == '__main__':

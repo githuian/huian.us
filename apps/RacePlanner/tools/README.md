@@ -26,6 +26,12 @@ go to /apps/RacePlanner/) and deploy like any other change (patch version bump).
 - Per week: dates, track/config, per-week cars, lap or time limit (dirt heat races use the feature length),
   rain possible, standing/rolling start.
 
+## Fixed or open setup
+The PDF doesn't say which series use fixed setups. A series counts as fixed when its name contains "Fixed" or
+it is listed in `fixed_setup.txt`. Each season, check that list against the Fixed badges in iRacing's members
+site (Official > Series list, signed in): add new fixed series, remove ones that went open, then re-run the
+parser. Its summary lists names in `fixed_setup.txt` that the PDF no longer has.
+
 ## Duration estimates
 Timed races use their exact length. Lap races get an estimate shown with `~`:
 laps × track length ÷ a typical speed for the category (ovals scale with track length), +8%.

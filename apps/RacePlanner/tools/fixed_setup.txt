@@ -1,0 +1,52 @@
+# Series that use fixed setups although "Fixed" isn't in their name.
+# The schedule PDF doesn't say which series are fixed, so parse_schedule_pdf.py marks a series as fixed when its
+# name contains "Fixed" or it is listed here. One name per line, as in the PDF, without the season
+# ("- 2027 Season 1"); word order and punctuation don't matter.
+# Source: the Fixed badge on each series in iRacing's members site (Official > Series list), 2027 Season 1.
+# Recheck it each season.
+Mini Stock Rookie Series
+Rookie Legends Cup by Simshop
+Draft Master Challenge by Simagic
+Jr Open Wheel Oval Challenge
+Street Stock Series by Next Level Racing
+Winter iRacing NASCAR 87 Series
+Winter iRacing NASCAR Gen 4 Cup Series
+BMW M2 Cup by Vero Motion
+Global Mazda MX-5 Cup by Fanatec
+Caterham Academy Challenge
+Clio Cup
+Ford Mustang Challenge by Skip Barber
+Global Sports Car Challenge by Fanatec
+Legends Road Cup by Go Motorsports Shop
+Mission R Challenge
+NASCAR Euro Series
+Rain Master Challenge by Podium 1
+Toyota GR86 Cup by SIMAGIC
+Ferrari 296 Challenge
+GT4 Falken Tyre Challenge
+LMP3 Trophy
+Radical Esports Cup
+Ring Meister by LVRY
+Stock Car Brasil
+GT3 Regional Tour by SensitHaptics - Americas
+GT3 Regional Tour by SensitHaptics - Europe
+GT3 Regional Tour by SensitHaptics-Asia Pacific
+Formula 1600 Rookie Series by Asetek Racing
+Formula Vee Series
+FIA F4 Esports Regional Tour - America
+FIA F4 Esports Regional Tour - Asia Pacific
+FIA F4 Esports Regional Tour - Europe
+Dallara Formula iR
+Dirt Mini Stock Rookie Series
+DIRTcar Street Stock Rookie by IMB Racewear
+Micro Non Wing Sprint Car Rookie Series
+Micro Winged Sprint Car Rookie
+DIRTcar 358 Modified Series
+AMSOIL USAC Sprint Car
+FIA Cross Car Championship
+Pro 2 Lite Off-Road Rookie Series
+VW Lite iRX Rookie Series
+Advanced Pro2 Lite Off Road Series
+Dallara DW12 Dash
+NASCAR Carburetor Cup
+NASCAR Pickup Cup
