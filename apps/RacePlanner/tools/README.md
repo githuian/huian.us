@@ -26,6 +26,13 @@ go to /apps/RacePlanner/) and deploy like any other change (patch version bump).
 - Per week: dates, track/config, per-week cars, lap or time limit (dirt heat races use the feature length),
   rain possible, standing/rolling start.
 
+## Start times
+"Races every 2 hours at :15" doesn't say whether races start on even or odd GMT hours, and iRacing uses both
+(often one for a series' fixed version and the other for its open one). The parser assumes even hours unless the
+series is in `start_times.txt`, which gives its first start after 00:00 GMT. Each season, compare the app's next
+start times with the "Race Starts at" times in iRacing's members site (Official > Series list), add or remove
+series, then re-run the parser. Its summary lists names in `start_times.txt` that the PDF no longer has.
+
 ## Fixed or open setup
 The PDF doesn't say which series use fixed setups. A series counts as fixed when its name contains "Fixed" or
 it is listed in `fixed_setup.txt`. Each season, check that list against the Fixed badges in iRacing's members

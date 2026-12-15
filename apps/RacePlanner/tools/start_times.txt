@@ -1,0 +1,34 @@
+# First race of the day (GMT) for series whose PDF wording doesn't pin it down.
+# "Races every 2 hours at :15" can mean 00:15, 02:15, ... or 01:15, 03:15, ...; iRacing uses both, and the PDF
+# doesn't say which. parse_schedule_pdf.py takes the interval from the PDF and the start from here.
+# One "Series name = HH:MM" per line: the name as in the PDF without the season ("- 2027 Season 1"; word order
+# and punctuation don't matter), then the first start after 00:00 GMT.
+# Source: the next race times on iRacing's members site (Official > Series list), 2027 Season 1. Series not
+# listed start on even GMT hours. Recheck each season.
+CARS Tour Late Model Stocks - Fixed = 01:15
+SK Modified Weekly Series = 01:00
+NASCAR Tour Modified Series - Fixed = 01:00
+Super Late Model Series = 01:15
+Silver Crown Cup = 01:45
+Sprint Car Cup = 01:00
+Mission R Challenge = 01:00
+TCR Virtual Challenge = 01:45
+IMSA Vintage Series = 01:00
+iRacing Porsche Cup by CONSPIT = 01:45
+Proto-GT Challenge = 01:45
+Radical Esports Cup = 01:00
+Sports Car Challenge by Falken Tyre = 01:30
+Stock Car Brasil = 01:45
+Supercars Series = 01:15
+GT3 Challenge Fixed by Fanatec = 01:15
+GTE Sprint Series = 01:00
+IMSA iRacing Series - Fixed by GO Fast = 01:45
+Formula C - Dallara F3 Series - by Thrustmaster = 01:15
+Formula C - Super Formula Lights - Fixed = 01:45
+Lotus 49 Grand Prix Legends = 01:30
+Formula B - Super Formula Series - Fixed = 01:30
+INDYCAR Series - Fixed = 01:15
+Formula A - Cosworth Cup Grand Prix - Fixed = 01:00
+NASCAR Gen 4 Grand National Series Fixed = 01:30
+NASCAR 1987 Legends Cup Fixed = 01:30
+Draft Master Challenge by Simagic = 00:30

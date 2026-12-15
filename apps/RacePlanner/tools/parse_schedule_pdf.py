@@ -52,6 +52,22 @@ FIXED_SETUP = {series_key(line) for line in
                (Path(__file__).resolve().parent / 'fixed_setup.txt').read_text(encoding='utf-8').splitlines()
                if line.strip() and not line.startswith('#')}
 
+# First GMT start for series whose PDF wording is ambiguous ("every 2 hours" on even or odd hours); see start_times.txt.
+START_TIMES = {}
+for line in (Path(__file__).resolve().parent / 'start_times.txt').read_text(encoding='utf-8').splitlines():
+    if line.strip() and not line.startswith('#'):
+        series_name, hhmm = line.rsplit('=', 1)
+        h, m = hhmm.strip().split(':')
+        START_TIMES[series_key(series_name)] = int(h) * 60 + int(m)
+
+
+def apply_start_time(name, sessions):
+    """Use start_times.txt's first start for a repeating series that is listed there."""
+    first = START_TIMES.get(series_key(name))
+    if first is not None and sessions['repeatMinutes']:
+        sessions['offsetMinutes'] = first % sessions['repeatMinutes']
+    return sessions
+
 
 def page_lines(pdf_path):
     """All text lines, minus the TOC and the page-number line at the bottom of each page."""
@@ -216,7 +232,7 @@ def parse(pdf_path):
             'multiclass': 'Grid by class' in all_cond,
             'team': 'Team racing' in lines[li],
             'cars': cars,
-            'sessions': parse_sessions(freq_line),
+            'sessions': apply_start_time(name, parse_sessions(freq_line)),
             'weeks': out_weeks,
         })
     return series
@@ -247,6 +263,8 @@ def main():
     print(f'  series without parsed start times: {len(no_freq)}', no_freq)
     unused = FIXED_SETUP - {series_key(s['name']) for s in series}
     print(f'  fixed_setup.txt names not in this PDF: {len(unused)}', [' '.join(sorted(k)) for k in unused])
+    unused = set(START_TIMES) - {series_key(s['name']) for s in series}
+    print(f'  start_times.txt names not in this PDF: {len(unused)}', [' '.join(sorted(k)) for k in unused])
 
 
 if __name__ == '__main__':
