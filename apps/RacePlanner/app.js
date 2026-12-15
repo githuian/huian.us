@@ -181,7 +181,8 @@
     return r < 60 ? `Every ${r} min at ${at}` : r === 60 ? `Hourly at ${at}` : `Every ${r / 60} h at ${at}`;
   };
   // The next n race starts from now: local clock time and minutes until it (the schedule repeats daily).
-  const SOON = 30; // starts this many minutes away or less are highlighted
+  const SOON = 30, VERY_SOON = 15; // starts this many minutes away or less are highlighted (amber, then red)
+  const soonCls = (wait) => (wait <= VERY_SOON ? 'soon now' : wait <= SOON ? 'soon' : '');
   const upcomingStarts = (s, n) => {
     const now = new Date(); const nowUtc = now.getUTCHours() * 60 + now.getUTCMinutes();
     return dailyStartsUtc(s).map((m) => ({ m, wait: (m - nowUtc + 1440) % 1440 }))
@@ -192,7 +193,7 @@
     if (!t.length) return '';
     // On phones only the first two show (styles.css hides .x).
     return `<div class="meta starts">Next: ${t.map((x, i) => {
-      const cls = [i === 0 ? 'first' : '', i > 1 ? 'x' : '', x.wait <= SOON ? 'soon' : ''].filter(Boolean).join(' ');
+      const cls = [i === 0 ? 'first' : '', i > 1 ? 'x' : '', soonCls(x.wait)].filter(Boolean).join(' ');
       return `<span class="${cls}"${x.wait <= SOON ? ` title="Starts in ${x.wait} min"` : ''}>${x.t}${x.wait <= SOON ? ` <small>in ${x.wait} min</small>` : ''}</span>`;
     }).join('<span class="sep"> · </span>')}</div>`;
   };
@@ -331,7 +332,7 @@
     const n = nextStartIn(s);
     if (n === Infinity) return '–';
     const text = `${upcomingStarts(s, 1)[0].t} (${n < 60 ? `in ${n} min` : `in ${Math.floor(n / 60)}h ${n % 60}m`})`;
-    return n <= SOON ? `<span class="soon">${text}</span>` : text;
+    return n <= SOON ? `<span class="${soonCls(n)}">${text}</span>` : text;
   };
   const flatRows = (rows) => rows.flatMap(({ s, weeks }) => weeks.map((w) => ({ s, w })));
   function renderTable(flat, emptyMsg) {

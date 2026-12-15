@@ -63,7 +63,8 @@ main { padding: 14px 20px; min-width: 0; }
 .tag.setup { font-weight: 600; }
 .starts .first { color: var(--text); font-weight: 600; }
 /* Races starting within 30 minutes */
-.soon { color: #fbbf24; font-weight: 700; background: rgba(251, 191, 36, 0.15); border-radius: 4px; padding: 0 4px; }
+.soon, .starts .soon { color: #fbbf24; font-weight: 700; background: rgba(251, 191, 36, 0.15); border-radius: 4px; padding: 0 4px; }
+.soon.now, .starts .soon.now { color: #f87171; background: rgba(248, 113, 113, 0.18); }
 .soon small { font-size: 10px; font-weight: 600; opacity: 0.9; }
 .daystarts { color: var(--muted); font-size: 12px; padding: 6px 0 4px; line-height: 1.5; }
 .daystarts b { color: var(--text); font-weight: 600; }
