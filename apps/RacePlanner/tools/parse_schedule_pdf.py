@@ -36,7 +36,7 @@ SECTIONS = {'OVAL': 'oval', 'SPORTS CAR': 'sports_car', 'FORMULA CAR': 'formula_
 AVG_MPH = {'oval': 110, 'sports_car': 88, 'formula_car': 100, 'dirt_oval': 70, 'dirt_road': 50, 'unranked': 95}
 
 RE_CLASS_HDR = re.compile(r'^([RDCBA]) Class Series \((.+?)\)\s*$')
-RE_LICENSE = re.compile(r'\(\d\.\d\)\s*-->')
+RE_LICENSE = re.compile(r'(?:\(\d\.\d\)|\b\d\.\d)\s*-->')  # "Rookie (1.0) -->" (preliminary PDF) or "Rookie 1.0 -->"
 RE_WEEK = re.compile(r'^Week (\d+) \((\d{4}-\d{2}-\d{2})\)\s*(.*)$')
 RE_SIMDATE = re.compile(r'^\(\d{4}-\d{2}-\d{2} \d{2}:\d{2} .*\)$')
 WORDNUM = {'thirty': 30, 'fifteen': 15, 'twenty': 20, 'forty-five': 45}
@@ -136,7 +136,9 @@ def parse_length(block):
     hits = re.findall(r'(\d+)\s*(laps|mins)\b', text)
     if not hits:
         return None, None
-    n, unit = hits[-1]
+    # "25 laps" followed by "30 mins" is a lap race with a time cap: the laps are the length.
+    lap_hits = [h for h in hits if h[1] == 'laps']
+    n, unit = (lap_hits or hits)[-1]
     return (int(n), None) if unit == 'laps' else (None, int(n))
 
 

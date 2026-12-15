@@ -20,13 +20,24 @@
   const MAX_BYTES = 10 * 1024 * 1024;
   const params = new URLSearchParams(location.search);
   const srcUrl = params.get('schedule') || store.get('rp.scheduleUrl', '') || '';
-  let DATA = BUILTIN, loadError = '';
+  // A schedule imported from iRacing's PDF is kept on this device only (it's too big to sync, and has no URL to share).
+  const PDF_KEY = 'rp.pdfSchedule';
+  let DATA = BUILTIN, loadError = '', pdfName = '';
   if (srcUrl) {
     try {
       DATA = await loadScheduleUrl(srcUrl);
       store.set('rp.scheduleUrl', srcUrl);
     } catch (e) {
       loadError = e.message || String(e);
+    }
+  } else if (localStorage.getItem(PDF_KEY)) {
+    try {
+      const saved = localStorage.getItem(PDF_KEY);
+      DATA = normalizeSchedule(saved);
+      pdfName = String(JSON.parse(saved).season.source || 'a PDF');
+    } catch (e) {
+      localStorage.removeItem(PDF_KEY);
+      DATA = BUILTIN;
     }
   }
 
@@ -398,7 +409,7 @@
   const srcHost = (() => { try { return new URL(srcUrl, location.href).host; } catch { return srcUrl; } })();
   if (DATA !== BUILTIN) {
     $('#srcNote').hidden = false;
-    $('#srcNote').innerHTML = `Imported from <b>${esc(srcHost)}</b>`;
+    $('#srcNote').innerHTML = pdfName ? `Imported from <b>${esc(pdfName)}</b> on this device` : `Imported from <b>${esc(srcHost)}</b>`;
   } else if (loadError) {
     $('#srcNote').hidden = false;
     $('#srcNote').classList.add('err');
@@ -515,11 +526,54 @@
   // ---------- schedule import ----------
   const dlg = $('#importDlg');
   // keep the source in the address bar so "Copy share link" carries it
-  if (DATA !== BUILTIN && !params.get('schedule')) {
+  if (DATA !== BUILTIN && srcUrl && !params.get('schedule')) {
     params.set('schedule', srcUrl);
     history.replaceState(null, '', `${location.pathname}?${params}${location.hash}`);
   }
-  $('#useBuiltin').hidden = !srcUrl;
+  $('#useBuiltin').hidden = !srcUrl && !pdfName;
+
+  // iRacing's season schedule PDF, parsed here in the browser by pdf-import.js (loaded on first use).
+  const loadPdfParser = () => window.RP_PDF ? Promise.resolve(window.RP_PDF) : new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'pdf-import.js?v=1.12.0';
+    sc.onload = () => ok(window.RP_PDF);
+    sc.onerror = () => fail(new Error("Couldn't load the PDF reader."));
+    document.head.append(sc);
+  });
+  // Keep the built-in schedule's series ids for the same series, so your stars stay on them.
+  const keepIds = (data, toKey) => {
+    const ids = new Map(BUILTIN.series.map((s) => [toKey(s.name), s.id]));
+    const used = new Set();
+    let next = Math.max(0, ...BUILTIN.series.map((s) => Number(s.id) || 0)) + 1;
+    for (const s of data.series) {
+      const id = ids.get(toKey(s.name));
+      s.id = id != null && !used.has(id) ? id : next++;
+      used.add(s.id);
+    }
+    return data;
+  };
+  $('#importPdf').addEventListener('change', async (e) => {
+    const file = e.target.files[0], msg = $('#importMsg');
+    e.target.value = '';
+    if (!file) return;
+    msg.classList.remove('err'); msg.textContent = `Reading ${file.name}…`; $('#pickPdf').disabled = true;
+    try {
+      if (file.size > 30 * 1024 * 1024) throw new Error('That file is larger than 30 MB.');
+      const P = await loadPdfParser();
+      const data = keepIds(await P.parsePdfFile(file), P.seriesKey);
+      const text = JSON.stringify(data);
+      normalizeSchedule(text); // the same checks as a JSON import
+      msg.textContent = `Found ${data.series.length} series (${data.season.name}). Opening…`;
+      try { localStorage.setItem(PDF_KEY, text); } catch { throw new Error("This browser's storage is full, so the schedule can't be saved."); }
+      store.set('rp.scheduleUrl', '');
+      if (window.RP_CLOUD) await window.RP_CLOUD.flush();
+      location.href = location.pathname;
+    } catch (err) {
+      msg.classList.add('err'); msg.textContent = err.message || String(err);
+      $('#pickPdf').disabled = false;
+    }
+  });
+  $('#pickPdf').addEventListener('click', () => $('#importPdf').click());
   $('#openImport').addEventListener('click', () => {
     $('#importUrl').value = srcUrl; $('#importMsg').textContent = ''; $('#importMsg').classList.remove('err');
     dlg.showModal();
@@ -532,6 +586,7 @@
     try {
       const d = await loadScheduleUrl(url);
       msg.textContent = `Found ${d.series.length} series. Opening…`;
+      localStorage.removeItem(PDF_KEY);
       store.set('rp.scheduleUrl', url);
       location.href = `${location.pathname}?schedule=${encodeURIComponent(url)}`;
     } catch (err) {
@@ -540,6 +595,7 @@
     }
   });
   $('#useBuiltin').addEventListener('click', async () => {
+    localStorage.removeItem(PDF_KEY);
     store.set('rp.scheduleUrl', '');
     if (window.RP_CLOUD) await window.RP_CLOUD.flush(); // save it to your account before the page reloads
     location.href = location.pathname;

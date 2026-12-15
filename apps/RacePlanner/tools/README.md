@@ -23,7 +23,7 @@ go to /apps/RacePlanner/) and deploy like any other change (patch version bump).
 - Per series: category and class (from the PDF's table of contents, since the body sometimes puts a section
   heading too early), cars, fixed/open, team racing, multiclass ("Grid by class"), race frequency
   (repeating interval or fixed GMT times; the original text is kept in `sessions.raw`).
-- Per week: dates, track/config, per-week cars, lap or time limit (dirt heat races use the feature length),
+- Per week: dates, track/config, per-week cars, lap or time limit (a lap race with a time cap counts as laps; dirt heat races use the feature length),
   rain possible, standing/rolling start.
 
 ## Start times
@@ -42,7 +42,7 @@ parser. Its summary lists names in `fixed_setup.txt` that the PDF no longer has.
 ## Duration estimates
 Timed races use their exact length. Lap races get an estimate shown with `~`:
 laps × track length ÷ a typical speed for the category (ovals scale with track length), +8%.
-Track lengths live in `track_lengths.py`; they're approximate, so add or fix entries to improve the estimates.
+Track lengths live in `track_lengths.json`; they're approximate, so add or fix entries to improve the estimates.
 
 ## Publishing a schedule for others
 The parser also writes `data/schedule.json`. That file is a public endpoint
@@ -50,3 +50,9 @@ The parser also writes `data/schedule.json`. That file is a public endpoint
 host a JSON file in the same shape and load it with **Import schedule…** in the app, or share
 `https://huian.us/apps/RacePlanner/?schedule=<url>`. The app validates imported data and ignores what it
 doesn't understand; the host must send CORS headers (GitHub Pages and gists do).
+
+## Importing the PDF in the app
+Race Planner's **Import schedule… → Choose PDF…** parses the PDF in the browser with `../pdf-import.js`, a
+JavaScript port of `parse_schedule_pdf.py` that reads the same `fixed_setup.txt`, `start_times.txt` and
+`track_lengths.json` (pdf.js is in `../vendor/pdfjs`). The result is kept in that browser's local storage only.
+When you change a parsing rule, change both parsers the same way.

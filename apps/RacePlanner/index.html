@@ -150,7 +150,12 @@
 <dialog id="importDlg" aria-labelledby="importTitle">
   <form id="importForm">
     <h2 id="importTitle">Import a schedule</h2>
-    <p class="hint">Load a schedule someone published as JSON. Paste its URL; share links you copy afterwards include it, so friends see the same schedule.</p>
+    <p class="hint">From iRacing's season schedule PDF
+      (<a href="https://members-assets.iracing.com/public/schedulepdf/SeasonSchedule.pdf" target="_blank" rel="noopener">download it here</a>).
+      It's read right in your browser, nothing is uploaded, and it stays on this device.</p>
+    <p><button type="button" id="pickPdf" class="primary">Choose PDF…</button>
+      <input type="file" id="importPdf" accept="application/pdf,.pdf" hidden></p>
+    <p class="hint"><b>Or</b> load a schedule someone published as JSON. Paste its URL; share links you copy afterwards include it, so friends see the same schedule.</p>
     <input type="url" id="importUrl" placeholder="https://example.com/schedule.json" required autocomplete="url" inputmode="url">
     <p id="importMsg" class="hint" role="status"></p>
     <div class="dlg-actions">
@@ -171,6 +176,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <!-- gate.js loads the schedule data and app.js once the owner is signed in -->
-<script src="gate.js?v=1.11.0"></script>
+<script src="gate.js?v=1.12.0"></script>
 </body>
 </html>
