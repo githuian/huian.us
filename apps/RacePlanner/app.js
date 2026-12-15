@@ -288,9 +288,10 @@
     return `${Math.min(...m)}–${Math.max(...m)} min`;
   };
   // Fixed and open setups get their own colour and icon so they're told apart at a glance.
+  // Clicking one opens the Setup dialog (setup-guide.js).
   const setupTag = (s) => s.fixedSetup
-    ? '<span class="tag setup fixed" title="Fixed setup: everyone uses the same setup">🔒 Fixed</span>'
-    : '<span class="tag setup open" title="Open setup: you can tune the car">🔧 Open</span>';
+    ? `<button type="button" class="tag setup fixed" data-setup="${esc(s.id)}" title="Fixed setup: everyone uses the same setup. Click for setup tips">🔒 Fixed</button>`
+    : `<button type="button" class="tag setup open" data-setup="${esc(s.id)}" title="Open setup: you can tune the car. Click for a setup guide">🔧 Open</button>`;
   // Each discipline has its own colour (styles.css .cat-*), also used by the Category filter.
   const catTag = (s) => `<span class="tag cat cat-${s.category}">${CATS[s.category]}</span>`;
   const tagList = (s) => catTag(s) + setupTag(s) + [
@@ -462,6 +463,8 @@
   $('#reset').addEventListener('click', () => { S = { ...defaults(), view: S.view }; syncControls(); render(); });
 
   $('#out').addEventListener('click', (e) => {
+    const setupBtn = e.target.closest('[data-setup]');
+    if (setupBtn) { openSetup(setupBtn.dataset.setup); return; }
     const star = e.target.closest('[data-star]');
     if (star) {
       const k = star.dataset.star; mine.has(k) ? mine.delete(k) : mine.add(k);
@@ -489,6 +492,29 @@
       const kind = i ? 'tracks' : 'cars'; h.textContent = `${i ? 'Tracks' : 'Cars'} I own (${garage[kind].size}/${(i ? allTracks : allCars).length})`;
     });
   });
+
+  // ---------- setup dialog ----------
+  const loadSetupGuide = () => window.RP_SETUP ? Promise.resolve(window.RP_SETUP) : new Promise((ok, fail) => {
+    const sc = document.createElement('script');
+    sc.src = 'setup-guide.js?v=1.14.0';
+    sc.onload = () => ok(window.RP_SETUP);
+    sc.onerror = () => fail(new Error("Couldn't load the setup guide."));
+    document.head.append(sc);
+  });
+  async function openSetup(id) {
+    const s = DATA.series.find((x) => String(x.id) === String(id));
+    if (!s) return;
+    const d = $('#setupDlg');
+    $('#setupTitle').textContent = `${s.fixedSetup ? '🔒 Fixed setup' : '🔧 Open setup'}: ${s.name}`;
+    $('#setupBody').innerHTML = '<p class="hint">Loading…</p>';
+    d.showModal();
+    try { $('#setupBody').innerHTML = (await loadSetupGuide()).html(s); } catch (err) {
+      $('#setupBody').innerHTML = `<p class="hint err">${esc(err.message)}</p>`;
+    }
+    $('#setupBody').scrollTop = 0;
+  }
+  $('#closeSetup').addEventListener('click', () => $('#setupDlg').close());
+  $('#setupDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // backdrop
 
   // ---------- exports ----------
   const download = (name, text, type) => {

@@ -3,7 +3,7 @@
 (() => {
   // Firebase account IDs (uid) allowed in. A signed-in account that isn't listed sees its own ID, to add here.
   const OWNER_UIDS = ['Sew5QpvqkObtxa5oRfgyxnJeMv02'];
-  const APP_SCRIPTS = ['data/schedule.js?v=2027s1e', 'data/demo-data.js', 'app.js?v=1.13.0'];
+  const APP_SCRIPTS = ['data/schedule.js?v=2027s1e', 'data/demo-data.js', 'app.js?v=1.14.0'];
 
   firebase.initializeApp({
     apiKey: 'AIzaSyCfXjsPDs3cSRN1GbS8iDy0zOxR8sCkNH4',
