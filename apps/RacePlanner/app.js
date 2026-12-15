@@ -169,17 +169,21 @@
     const at = mins.map((m) => ':' + String(m).padStart(2, '0')).join(' & ');
     return r < 60 ? `Every ${r} min at ${at}` : r === 60 ? `Hourly at ${at}` : `Every ${r / 60} h at ${at}`;
   };
-  // The next n race starts from now, as local clock times (the schedule repeats daily).
+  // The next n race starts from now: local clock time and minutes until it (the schedule repeats daily).
+  const SOON = 30; // starts this many minutes away or less are highlighted
   const upcomingStarts = (s, n) => {
     const now = new Date(); const nowUtc = now.getUTCHours() * 60 + now.getUTCMinutes();
     return dailyStartsUtc(s).map((m) => ({ m, wait: (m - nowUtc + 1440) % 1440 }))
-      .sort((a, b) => a.wait - b.wait).slice(0, n).map(({ m }) => hhmm(toLocal(m)));
+      .sort((a, b) => a.wait - b.wait).slice(0, n).map(({ m, wait }) => ({ t: hhmm(toLocal(m)), wait }));
   };
   const nextStartsLine = (s) => {
     const t = upcomingStarts(s, 4);
     if (!t.length) return '';
     // On phones only the first two show (styles.css hides .x).
-    return `<div class="meta starts">Next: ${t.map((x, i) => `<span class="${i === 0 ? 'first' : i > 1 ? 'x' : ''}">${x}</span>`).join('<span class="sep"> · </span>')}</div>`;
+    return `<div class="meta starts">Next: ${t.map((x, i) => {
+      const cls = [i === 0 ? 'first' : '', i > 1 ? 'x' : '', x.wait <= SOON ? 'soon' : ''].filter(Boolean).join(' ');
+      return `<span class="${cls}"${x.wait <= SOON ? ` title="Starts in ${x.wait} min"` : ''}>${x.t}${x.wait <= SOON ? ` <small>in ${x.wait} min</small>` : ''}</span>`;
+    }).join('<span class="sep"> · </span>')}</div>`;
   };
   const dayStartsLine = (s) => {
     const all = dailyStartsUtc(s).map(toLocal).sort((a, b) => a - b).map(hhmm);
@@ -315,8 +319,8 @@
   const nextText = (s) => {
     const n = nextStartIn(s);
     if (n === Infinity) return '–';
-    const at = upcomingStarts(s, 1)[0];
-    return `${at} (${n < 60 ? `in ${n} min` : `in ${Math.floor(n / 60)}h ${n % 60}m`})`;
+    const text = `${upcomingStarts(s, 1)[0].t} (${n < 60 ? `in ${n} min` : `in ${Math.floor(n / 60)}h ${n % 60}m`})`;
+    return n <= SOON ? `<span class="soon">${text}</span>` : text;
   };
   const flatRows = (rows) => rows.flatMap(({ s, weeks }) => weeks.map((w) => ({ s, w })));
   function renderTable(flat, emptyMsg) {
@@ -543,4 +547,13 @@
 
   syncControls();
   render();
+
+  // Start times count down, so redraw at each new minute while the page is on screen, and on coming back to it.
+  let shownMinute = Math.floor(Date.now() / 60000);
+  const tick = () => {
+    const m = Math.floor(Date.now() / 60000);
+    if (m !== shownMinute && document.visibilityState === 'visible' && S.view !== 'garage') { shownMinute = m; render(); }
+  };
+  setInterval(tick, 5000);
+  document.addEventListener('visibilitychange', tick);
 })();
