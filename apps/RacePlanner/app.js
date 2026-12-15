@@ -167,7 +167,23 @@
     if (!r) return s.sessions.raw ? esc(s.sessions.raw) : `Set times: ${dailyStartsUtc(s).map((m) => hhmm(toLocal(m))).join(', ')}`;
     const mins = [...new Set(dailyStartsUtc(s).map((m) => toLocal(m) % 60))].sort((a, b) => a - b);
     const at = mins.map((m) => ':' + String(m).padStart(2, '0')).join(' & ');
-    return r < 60 ? `Every ${r} min at ${at}` : r === 60 ? `Hourly at ${at}` : `Every ${r / 60} h`;
+    return r < 60 ? `Every ${r} min at ${at}` : r === 60 ? `Hourly at ${at}` : `Every ${r / 60} h at ${at}`;
+  };
+  // The next n race starts from now, as local clock times (the schedule repeats daily).
+  const upcomingStarts = (s, n) => {
+    const now = new Date(); const nowUtc = now.getUTCHours() * 60 + now.getUTCMinutes();
+    return dailyStartsUtc(s).map((m) => ({ m, wait: (m - nowUtc + 1440) % 1440 }))
+      .sort((a, b) => a.wait - b.wait).slice(0, n).map(({ m }) => hhmm(toLocal(m)));
+  };
+  const nextStartsLine = (s) => {
+    const t = upcomingStarts(s, 4);
+    if (!t.length) return '';
+    // On phones only the first two show (styles.css hides .x).
+    return `<div class="meta starts">Next: ${t.map((x, i) => `<span class="${i === 0 ? 'first' : i > 1 ? 'x' : ''}">${x}</span>`).join('<span class="sep"> · </span>')}</div>`;
+  };
+  const dayStartsLine = (s) => {
+    const all = dailyStartsUtc(s).map(toLocal).sort((a, b) => a - b).map(hhmm);
+    return all.length ? `<div class="daystarts"><b>Race starts each day</b> (your time): ${all.join(', ')}</div>` : '';
   };
   const durText = (w) => w.minutes != null
     ? `${w.minutes} min`
@@ -277,7 +293,7 @@
           <div class="mbody"><div class="meta">Week ${w.week} · ${w.start}</div>
             <div>${trackTxt(w)}</div>${w.cars ? `<div class="meta">${esc(w.cars.join(', '))}</div>` : ''}
             <div class="mline"><b>${durText(w)}</b>${w.rain ? ' · 🌧 Rain possible' : ''}</div></div></div>`).join('');
-      const body = open ? `<div class="card-b"><div class="mlist">${mWeeks}</div><table class="dtable">
+      const body = open ? `<div class="card-b">${dayStartsLine(s)}<div class="mlist">${mWeeks}</div><table class="dtable">
         <tr><th></th><th>Wk</th><th>Starts</th><th>Track</th><th>Length</th><th>Duration</th><th></th></tr>
         ${s.weeks.map((w) => `<tr class="${matchSet.has(w.week) ? '' : 'dim'} ${inSeasonWeek(w, currentWeek) ? 'cur' : ''}">
           <td>${starBtn(s, w)}</td><td>${w.week}</td><td>${w.start}</td>
@@ -288,7 +304,7 @@
         <div class="card-h" data-toggle="${esc(s.id)}">
           ${licBadge(s)}
           <div class="info"><div class="name">${esc(s.name)}</div>
-            <div class="meta">${esc(s.cars.join(', '))} · ${freqText(s)}</div></div>
+            <div class="meta">${esc(s.cars.join(', '))} · ${freqText(s)}</div>${nextStartsLine(s)}</div>
           <div class="tags">${tagList(s)}</div>
           <div class="durcol"><b>${durSummary(weeks)}</b><div class="meta">${S.week === 'all' ? `${weeks.length} wk match` : esc(weeks[0].track)}</div></div>
           ${seriesStarBtn(s)}
@@ -298,7 +314,9 @@
 
   const nextText = (s) => {
     const n = nextStartIn(s);
-    return n === Infinity ? '–' : n < 60 ? `in ${n} min` : `in ${Math.floor(n / 60)}h ${n % 60}m`;
+    if (n === Infinity) return '–';
+    const at = upcomingStarts(s, 1)[0];
+    return `${at} (${n < 60 ? `in ${n} min` : `in ${Math.floor(n / 60)}h ${n % 60}m`})`;
   };
   const flatRows = (rows) => rows.flatMap(({ s, weeks }) => weeks.map((w) => ({ s, w })));
   function renderTable(flat, emptyMsg) {
