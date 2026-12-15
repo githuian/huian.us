@@ -60,6 +60,14 @@ main { padding: 14px 20px; min-width: 0; }
 .tags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .tag { font-size: 11px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--muted); white-space: nowrap; }
 .tag.dur { color: var(--text); border-color: var(--accent); }
+.tag.setup { font-weight: 600; }
+/* Disciplines: one colour each, as a tinted chip and as the dot in the Category filter. */
+.cat-oval { --cat: #60a5fa; } .cat-sports_car { --cat: #f472b6; } .cat-formula_car { --cat: #22d3ee; }
+.cat-dirt_oval { --cat: #f59e0b; } .cat-dirt_road { --cat: #c08457; } .cat-unranked { --cat: #94a3b8; }
+.tag.cat { color: var(--cat); border-color: var(--cat); background: color-mix(in srgb, var(--cat) 14%, transparent); font-weight: 600; }
+.catdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--cat); margin-right: 2px; }
+.tag.setup.fixed { background: rgba(167, 139, 250, 0.18); border-color: #a78bfa; color: #c4b5fd; }
+.tag.setup.open { background: rgba(70, 167, 88, 0.15); border-color: #46a758; color: #86d993; }
 .durcol { text-align: right; min-width: 90px; }
 .durcol b { font-size: 16px; }
 .card-b { border-top: 1px solid var(--line); padding: 6px 12px 12px; overflow-x: auto; }

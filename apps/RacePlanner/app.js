@@ -255,8 +255,14 @@
     const m = weeks.map((w) => w.estMinutes);
     return `${Math.min(...m)}–${Math.max(...m)} min`;
   };
-  const tagList = (s) => [
-    CATS[s.category], s.fixedSetup ? 'Fixed' : 'Open', s.official || s.category === 'unranked' ? null : 'Unranked',
+  // Fixed and open setups get their own colour and icon so they're told apart at a glance.
+  const setupTag = (s) => s.fixedSetup
+    ? '<span class="tag setup fixed" title="Fixed setup: everyone uses the same setup">🔒 Fixed</span>'
+    : '<span class="tag setup open" title="Open setup: you can tune the car">🔧 Open</span>';
+  // Each discipline has its own colour (styles.css .cat-*), also used by the Category filter.
+  const catTag = (s) => `<span class="tag cat cat-${s.category}">${CATS[s.category]}</span>`;
+  const tagList = (s) => catTag(s) + setupTag(s) + [
+    s.official || s.category === 'unranked' ? null : 'Unranked',
     s.multiclass ? 'Multiclass' : null, s.team ? 'Team' : null,
   ].filter(Boolean).map((t) => `<span class="tag">${t}</span>`).join('');
 
@@ -301,14 +307,14 @@
         ${starBtn(s, w)}${licBadge(s)}
         <div class="mbody"><div class="name">${esc(s.name)}</div>
           <div class="meta">Wk ${w.week} · ${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}</div>
-          <div class="mline"><b>${durText(w)}</b> · ${s.fixedSetup ? 'Fixed' : 'Open'}${w.rain ? ' · 🌧' : ''}</div>
+          <div class="mline"><b>${durText(w)}</b> ${setupTag(s)}${w.rain ? ' · 🌧' : ''}</div>
           <div class="meta">${freqText(s)} · next ${nextText(s)}</div></div></div>`).join('');
     return `<div class="card"><div class="mlist">${mlist}</div><div class="card-b dtable" style="border:0"><table>
       <tr><th></th><th>Lic</th><th>Series</th><th>Wk</th><th>Track</th><th>Duration</th><th>Setup</th><th>Rain</th><th>Races</th><th>Next start</th></tr>
       ${flat.map(({ s, w }) => {
         return `<tr><td>${starBtn(s, w)}</td><td>${licBadge(s)}</td><td>${esc(s.name)}</td><td>${w.week}</td>
         <td>${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}</td><td>${durText(w)}</td>
-        <td>${s.fixedSetup ? 'Fixed' : 'Open'}</td><td>${w.rain ? '🌧' : ''}</td><td>${freqText(s)}</td>
+        <td>${setupTag(s)}</td><td>${w.rain ? '🌧' : ''}</td><td>${freqText(s)}</td>
         <td>${nextText(s)}</td></tr>`;
       }).join('')}
     </table></div></div>`;
@@ -378,7 +384,7 @@
   }
   const utcLabel = `UTC${tzOffset <= 0 ? '+' : '-'}${hhmm(Math.abs(tzOffset))}`;
   $('#tzName').textContent = [Intl.DateTimeFormat().resolvedOptions().timeZone, utcLabel].filter(Boolean).join(', ');
-  $('#cats').innerHTML = Object.entries(CATS).map(([k, v]) => `<label><input type="checkbox" value="${k}"> ${v}</label>`).join('');
+  $('#cats').innerHTML = Object.entries(CATS).map(([k, v]) => `<label><input type="checkbox" value="${k}"> <span class="catdot cat-${k}"></span>${v}</label>`).join('');
   $('#lics').innerHTML = LICS.map((l) => `<label><input type="checkbox" value="${l}"> <span class="lic ${l}" style="width:20px;height:20px;font-size:11px">${l}</span></label>`).join('');
   $('#car').insertAdjacentHTML('beforeend', allCars.map((c) => `<option>${esc(c)}</option>`).join(''));
   $('#track').insertAdjacentHTML('beforeend', allTracks.map((c) => `<option>${esc(c)}</option>`).join(''));
