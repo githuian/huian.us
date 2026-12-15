@@ -2,6 +2,9 @@
 
 The app reads `../data/schedule.js`, built from the season schedule PDF iRacing posts on its forums
 (e.g. "2027 Season 1 Preliminary Schedule PDF", forums.iracing.com/discussion/102543; needs an iRacing login).
+The current schedule is also public, with no login, at
+https://members-assets.iracing.com/public/schedulepdf/SeasonSchedule.pdf. iRacing regenerates it during the
+season, so compare it with the data after the season starts to pick up late changes.
 
 ## New season
 ```
