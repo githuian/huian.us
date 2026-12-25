@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Race Planner – iRacing schedule with duration filters</title>
-<link rel="stylesheet" href="styles.css?v=1.14.0">
+<link rel="stylesheet" href="styles.css?v=1.15.0">
 </head>
 <body>
 <div id="gate" class="gate" hidden>
@@ -175,6 +175,13 @@
   <div class="dlg-actions"><span class="spacer"></span><button type="button" id="closeSetup" class="primary">Close</button></div>
 </dialog>
 
+<dialog id="guideDlg" aria-labelledby="guideTitle">
+  <h2 id="guideTitle">Track guide</h2>
+  <p id="guideTrack" class="hint"></p>
+  <ul id="guideCars"></ul>
+  <div class="dlg-actions"><span class="spacer"></span><button type="button" id="closeGuide" class="primary">Close</button></div>
+</dialog>
+
 <footer>Independent community tool. Not affiliated with iRacing. Confirm event details in the iRacing UI.
   Race durations marked <b>~</b> are estimated from lap limit × typical lap time.</footer>
 
@@ -182,6 +189,6 @@
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <!-- gate.js loads the schedule data and app.js once the owner is signed in -->
-<script src="gate.js?v=1.14.0"></script>
+<script src="gate.js?v=1.15.0"></script>
 </body>
 </html>

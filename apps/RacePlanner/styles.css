@@ -180,6 +180,7 @@ body.garage-view .layout { grid-template-columns: 1fr; }
   .mrow .lic { flex: none; }
   .mbody { min-width: 0; flex: 1; font-size: 14px; line-height: 1.4; }
   .mline { margin-top: 2px; }
+  .tag.guide { font-size: 13px; padding: 4px 10px; }
   .star { font-size: 22px; padding: 0 6px; min-width: 36px; min-height: 36px; flex: none; }
 
   .garage { grid-template-columns: 1fr; }
@@ -217,6 +218,20 @@ dialog#setupDlg::backdrop { background: rgba(0,0,0,.6); }
 .sg-items dt { font-weight: 600; margin-top: 10px; }
 .sg-items dd { margin: 2px 0 0; color: var(--muted); }
 .sg-items dd ul { color: var(--text); }
+/* Track guide links and car picker */
+.tag.guide { font: inherit; font-size: 11px; font-weight: 600; line-height: inherit; cursor: pointer; text-decoration: none; display: inline-block;
+  color: #fca5a5; border-color: #f87171; background: rgba(248, 113, 113, .12); }
+.tag.guide:hover { filter: brightness(1.25); }
+dialog#guideDlg { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  padding: 0; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 32px); }
+dialog#guideDlg[open] { display: flex; flex-direction: column; }
+dialog#guideDlg::backdrop { background: rgba(0,0,0,.6); }
+#guideTitle { margin: 0; padding: 16px 18px 0; font-size: 17px; }
+#guideTrack { padding: 0 18px 10px; font-size: 13px; }
+#guideCars { list-style: none; margin: 0; padding: 0 18px; overflow-y: auto; font-size: 14px; }
+#guideCars a { display: block; padding: 9px 0; border-top: 1px solid var(--line); color: var(--accent2); text-decoration: none; }
+#guideCars a:hover { text-decoration: underline; }
+#guideDlg .dlg-actions { padding: 10px 18px 14px; margin: 0; border-top: 1px solid var(--line); }
 .sg-note { margin: 12px 0 8px; }
 .hint.err { color: #ff8a8a; }
 .dlg-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }

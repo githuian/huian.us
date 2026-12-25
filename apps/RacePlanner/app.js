@@ -292,6 +292,23 @@
   const setupTag = (s) => s.fixedSetup
     ? `<button type="button" class="tag setup fixed" data-setup="${esc(s.id)}" title="Fixed setup: everyone uses the same setup. Click for setup tips">🔒 Fixed</button>`
     : `<button type="button" class="tag setup open" data-setup="${esc(s.id)}" title="Open setup: you can tune the car. Click for a setup guide">🔧 Open</button>`;
+  // Track guide: a YouTube search for the week's car and track. A week with several cars opens a car picker,
+  // unless the car filter already says which one.
+  const guideUrl = (w, car) => {
+    // Brackets and loose dashes would confuse the search (YouTube reads "-word" as "without word").
+    const clean = (t) => t.replace(/\[Legacy\]/gi, ' ').replace(/[()[\]]/g, ' ').replace(/\s-+\s|\s-+(?=\w)/g, ' ');
+    const q = ['iRacing', car, w.track, w.config, 'track guide'].filter(Boolean).map(clean).join(' ').replace(/\s+/g, ' ').trim();
+    return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+  };
+  const guideCars = (s, w) => (w.cars && w.cars.length ? w.cars : s.cars);
+  const guideBtn = (s, w) => {
+    const all = guideCars(s, w), cars = all.includes(S.car) ? [S.car] : all;
+    if (cars.length > 1) {
+      return `<button type="button" class="tag guide" data-guide="${esc(`${s.id}:${w.week}`)}" title="Pick a car to search YouTube for a track guide">▶ Guide</button>`;
+    }
+    const what = [cars[0], w.track].filter(Boolean).join(' at ');
+    return `<a class="tag guide" href="${esc(guideUrl(w, cars[0]))}" target="_blank" rel="noopener noreferrer" title="Search YouTube for a track guide: ${esc(what)}">▶ Guide</a>`;
+  };
   // Each discipline has its own colour (styles.css .cat-*), also used by the Category filter.
   const catTag = (s) => `<span class="tag cat cat-${s.category}">${CATS[s.category]}</span>`;
   const tagList = (s) => catTag(s) + setupTag(s) + [
@@ -309,13 +326,13 @@
           ${starBtn(s, w)}
           <div class="mbody"><div class="meta">Week ${w.week} · ${w.start}</div>
             <div>${trackTxt(w)}</div>${w.cars ? `<div class="meta">${esc(w.cars.join(', '))}</div>` : ''}
-            <div class="mline"><b>${durText(w)}</b>${w.rain ? ' · 🌧 Rain possible' : ''}</div></div></div>`).join('');
+            <div class="mline"><b>${durText(w)}</b>${w.rain ? ' · 🌧 Rain possible' : ''} ${guideBtn(s, w)}</div></div></div>`).join('');
       const body = open ? `<div class="card-b">${dayStartsLine(s)}<div class="mlist">${mWeeks}</div><table class="dtable">
-        <tr><th></th><th>Wk</th><th>Starts</th><th>Track</th><th>Length</th><th>Duration</th><th></th></tr>
+        <tr><th></th><th>Wk</th><th>Starts</th><th>Track</th><th>Length</th><th>Duration</th><th>Guide</th><th></th></tr>
         ${s.weeks.map((w) => `<tr class="${matchSet.has(w.week) ? '' : 'dim'} ${inSeasonWeek(w, currentWeek) ? 'cur' : ''}">
           <td>${starBtn(s, w)}</td><td>${w.week}</td><td>${w.start}</td>
           <td>${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}${w.cars ? `<div class="meta">${esc(w.cars.join(', '))}</div>` : ''}</td>
-          <td>${w.laps != null ? w.laps + ' laps' : w.minutes + ' min'}</td><td>${durText(w)}</td><td>${w.rain ? '🌧 Rain possible' : ''}</td></tr>`).join('')}
+          <td>${w.laps != null ? w.laps + ' laps' : w.minutes + ' min'}</td><td>${durText(w)}</td><td>${guideBtn(s, w)}</td><td>${w.rain ? '🌧 Rain possible' : ''}</td></tr>`).join('')}
       </table></div>` : '';
       return `<div class="card">
         <div class="card-h" data-toggle="${esc(s.id)}">
@@ -342,14 +359,14 @@
         ${starBtn(s, w)}${licBadge(s)}
         <div class="mbody"><div class="name">${esc(s.name)}</div>
           <div class="meta">Wk ${w.week} · ${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}</div>
-          <div class="mline"><b>${durText(w)}</b> ${setupTag(s)}${w.rain ? ' · 🌧' : ''}</div>
+          <div class="mline"><b>${durText(w)}</b> ${setupTag(s)} ${guideBtn(s, w)}${w.rain ? ' · 🌧' : ''}</div>
           <div class="meta">${freqText(s)} · next ${nextText(s)}</div></div></div>`).join('');
     return `<div class="card"><div class="mlist">${mlist}</div><div class="card-b dtable" style="border:0"><table>
-      <tr><th></th><th>Lic</th><th>Series</th><th>Wk</th><th>Track</th><th>Duration</th><th>Setup</th><th>Rain</th><th>Races</th><th>Next start</th></tr>
+      <tr><th></th><th>Lic</th><th>Series</th><th>Wk</th><th>Track</th><th>Duration</th><th>Setup</th><th>Guide</th><th>Rain</th><th>Races</th><th>Next start</th></tr>
       ${flat.map(({ s, w }) => {
         return `<tr><td>${starBtn(s, w)}</td><td>${licBadge(s)}</td><td>${esc(s.name)}</td><td>${w.week}</td>
         <td>${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}</td><td>${durText(w)}</td>
-        <td>${setupTag(s)}</td><td>${w.rain ? '🌧' : ''}</td><td>${freqText(s)}</td>
+        <td>${setupTag(s)}</td><td>${guideBtn(s, w)}</td><td>${w.rain ? '🌧' : ''}</td><td>${freqText(s)}</td>
         <td>${nextText(s)}</td></tr>`;
       }).join('')}
     </table></div></div>`;
@@ -465,6 +482,8 @@
   $('#out').addEventListener('click', (e) => {
     const setupBtn = e.target.closest('[data-setup]');
     if (setupBtn) { openSetup(setupBtn.dataset.setup); return; }
+    const guide = e.target.closest('[data-guide]');
+    if (guide) { openGuide(guide.dataset.guide); return; }
     const star = e.target.closest('[data-star]');
     if (star) {
       const k = star.dataset.star; mine.has(k) ? mine.delete(k) : mine.add(k);
@@ -515,6 +534,21 @@
   }
   $('#closeSetup').addEventListener('click', () => $('#setupDlg').close());
   $('#setupDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // backdrop
+
+  // ---------- track guide car picker ----------
+  function openGuide(key) {
+    const s = DATA.series.find((x) => key.startsWith(`${x.id}:`) && x.weeks.some((w) => `${x.id}:${w.week}` === key));
+    if (!s) return;
+    const w = s.weeks.find((x) => `${s.id}:${x.week}` === key);
+    const link = (car, label) => `<li><a href="${esc(guideUrl(w, car))}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`;
+    const cars = [...guideCars(s, w)].sort((a, b) => garage.cars.has(b) - garage.cars.has(a) || a.localeCompare(b)); // owned first
+    $('#guideTrack').textContent = `${w.track}${w.config ? ' – ' + w.config : ''}. Pick a car to search YouTube.`;
+    $('#guideCars').innerHTML = link('', 'Any car') + cars.map((c) => link(c, garage.cars.has(c) ? `${c} (owned)` : c)).join('');
+    $('#guideDlg').showModal();
+    $('#guideCars').scrollTop = 0;
+  }
+  $('#closeGuide').addEventListener('click', () => $('#guideDlg').close());
+  $('#guideDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // backdrop
 
   // ---------- exports ----------
   const download = (name, text, type) => {
