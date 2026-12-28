@@ -44,6 +44,12 @@ Timed races use their exact length. Lap races get an estimate shown with `~`:
 laps × track length ÷ a typical speed for the category (ovals scale with track length), +8%.
 Track lengths live in `track_lengths.json`; they're approximate, so add or fix entries to improve the estimates.
 
+## Garage 61 IDs
+The Garage 61 links use its own track and car IDs, kept in `../data/garage61.js`. A car or track that isn't in there
+gets no Garage 61 link, so refresh the file each season, or when iRacing adds content: sign in at garage61.net, open the
+lap search, and copy `id`, `name` and `variant` from the `tracks` and `cars` responses in the browser's network tools
+(`platform` "iracing" only, lowest ID first). Then bump its `?v=` tag in `../gate.js`.
+
 ## Publishing a schedule for others
 The parser also writes `data/schedule.json`. That file is a public endpoint
 (https://huian.us/apps/RacePlanner/data/schedule.json) and the reference for the import format: anyone can

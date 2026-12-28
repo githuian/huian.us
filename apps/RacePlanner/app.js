@@ -309,6 +309,32 @@
     const what = [cars[0], w.track].filter(Boolean).join(' at ');
     return `<a class="tag guide" href="${esc(guideUrl(w, cars[0]))}" target="_blank" rel="noopener noreferrer" title="Search YouTube for a track guide: ${esc(what)}">▶ Guide</a>`;
   };
+  // Garage 61: its lap search for the week's car and track. It uses its own IDs (data/garage61.js), looked up by name.
+  // Older versions of a track are named differently ("[Legacy] X | 2009 - Oval" is "X - 2009 | Oval" there), so
+  // when the exact name isn't found, the same words in any order will do.
+  const G61 = window.GARAGE61 || { tracks: [], cars: [] };
+  const g61Words = (...names) => [...new Set(names.join(' ').toLowerCase().replace(/\[legacy\]/g, ' ')
+    .split(/[^\p{L}\p{N}]+/u).filter(Boolean))].sort().join(' ');
+  const g61Index = (rows) => {
+    const exact = new Map(), words = new Map();
+    for (const [id, ...names] of rows) { exact.set(names.join('|'), id); words.set(g61Words(...names), id); }
+    return (...names) => exact.get(names.join('|')) ?? words.get(g61Words(...names));
+  };
+  const g61Track = g61Index(G61.tracks), g61Car = g61Index(G61.cars);
+  // '' when Garage 61 doesn't have the track or any of the cars (possible with an imported schedule).
+  const g61Url = (w, cars) => {
+    const track = g61Track(w.track, w.config || ''), ids = cars.map((c) => g61Car(c)).filter(Boolean);
+    return track && ids.length ? `https://garage61.net/app/laps/${track}/${ids.join(',')}` : '';
+  };
+  const g61Btn = (s, w) => {
+    const all = guideCars(s, w), cars = all.includes(S.car) ? [S.car] : all, url = g61Url(w, cars);
+    if (!url) return '';
+    if (cars.length > 1) {
+      return `<button type="button" class="tag guide g61" data-g61="${esc(`${s.id}:${w.week}`)}" title="Pick a car to search Garage 61 for laps">⏱ Garage 61</button>`;
+    }
+    return `<a class="tag guide g61" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Search Garage 61 for laps: ${esc(`${cars[0]} at ${w.track}`)}">⏱ Garage 61</a>`;
+  };
+  const searchBtns = (s, w) => `<span class="searches">${guideBtn(s, w)} ${g61Btn(s, w)}</span>`;
   // Each discipline has its own colour (styles.css .cat-*), also used by the Category filter.
   const catTag = (s) => `<span class="tag cat cat-${s.category}">${CATS[s.category]}</span>`;
   const tagList = (s) => catTag(s) + setupTag(s) + [
@@ -326,13 +352,13 @@
           ${starBtn(s, w)}
           <div class="mbody"><div class="meta">Week ${w.week} · ${w.start}</div>
             <div>${trackTxt(w)}</div>${w.cars ? `<div class="meta">${esc(w.cars.join(', '))}</div>` : ''}
-            <div class="mline"><b>${durText(w)}</b>${w.rain ? ' · 🌧 Rain possible' : ''} ${guideBtn(s, w)}</div></div></div>`).join('');
+            <div class="mline"><b>${durText(w)}</b>${w.rain ? ' · 🌧 Rain possible' : ''} ${searchBtns(s, w)}</div></div></div>`).join('');
       const body = open ? `<div class="card-b">${dayStartsLine(s)}<div class="mlist">${mWeeks}</div><table class="dtable">
-        <tr><th></th><th>Wk</th><th>Starts</th><th>Track</th><th>Length</th><th>Duration</th><th>Guide</th><th></th></tr>
+        <tr><th></th><th>Wk</th><th>Starts</th><th>Track</th><th>Length</th><th>Duration</th><th>Guide &amp; laps</th><th></th></tr>
         ${s.weeks.map((w) => `<tr class="${matchSet.has(w.week) ? '' : 'dim'} ${inSeasonWeek(w, currentWeek) ? 'cur' : ''}">
           <td>${starBtn(s, w)}</td><td>${w.week}</td><td>${w.start}</td>
           <td>${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}${w.cars ? `<div class="meta">${esc(w.cars.join(', '))}</div>` : ''}</td>
-          <td>${w.laps != null ? w.laps + ' laps' : w.minutes + ' min'}</td><td>${durText(w)}</td><td>${guideBtn(s, w)}</td><td>${w.rain ? '🌧 Rain possible' : ''}</td></tr>`).join('')}
+          <td>${w.laps != null ? w.laps + ' laps' : w.minutes + ' min'}</td><td>${durText(w)}</td><td>${searchBtns(s, w)}</td><td>${w.rain ? '🌧 Rain possible' : ''}</td></tr>`).join('')}
       </table></div>` : '';
       return `<div class="card">
         <div class="card-h" data-toggle="${esc(s.id)}">
@@ -359,14 +385,14 @@
         ${starBtn(s, w)}${licBadge(s)}
         <div class="mbody"><div class="name">${esc(s.name)}</div>
           <div class="meta">Wk ${w.week} · ${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}</div>
-          <div class="mline"><b>${durText(w)}</b> ${setupTag(s)} ${guideBtn(s, w)}${w.rain ? ' · 🌧' : ''}</div>
+          <div class="mline"><b>${durText(w)}</b> ${setupTag(s)} ${searchBtns(s, w)}${w.rain ? ' · 🌧' : ''}</div>
           <div class="meta">${freqText(s)} · next ${nextText(s)}</div></div></div>`).join('');
     return `<div class="card"><div class="mlist">${mlist}</div><div class="card-b dtable" style="border:0"><table>
-      <tr><th></th><th>Lic</th><th>Series</th><th>Wk</th><th>Track</th><th>Duration</th><th>Setup</th><th>Guide</th><th>Rain</th><th>Races</th><th>Next start</th></tr>
+      <tr><th></th><th>Lic</th><th>Series</th><th>Wk</th><th>Track</th><th>Duration</th><th>Setup</th><th>Guide &amp; laps</th><th>Rain</th><th>Races</th><th>Next start</th></tr>
       ${flat.map(({ s, w }) => {
         return `<tr><td>${starBtn(s, w)}</td><td>${licBadge(s)}</td><td>${esc(s.name)}</td><td>${w.week}</td>
         <td>${esc(w.track)}${w.config ? ' – ' + esc(w.config) : ''}</td><td>${durText(w)}</td>
-        <td>${setupTag(s)}</td><td>${guideBtn(s, w)}</td><td>${w.rain ? '🌧' : ''}</td><td>${freqText(s)}</td>
+        <td>${setupTag(s)}</td><td>${searchBtns(s, w)}</td><td>${w.rain ? '🌧' : ''}</td><td>${freqText(s)}</td>
         <td>${nextText(s)}</td></tr>`;
       }).join('')}
     </table></div></div>`;
@@ -484,6 +510,8 @@
     if (setupBtn) { openSetup(setupBtn.dataset.setup); return; }
     const guide = e.target.closest('[data-guide]');
     if (guide) { openGuide(guide.dataset.guide); return; }
+    const g61 = e.target.closest('[data-g61]');
+    if (g61) { openGuide(g61.dataset.g61, true); return; }
     const star = e.target.closest('[data-star]');
     if (star) {
       const k = star.dataset.star; mine.has(k) ? mine.delete(k) : mine.add(k);
@@ -535,15 +563,18 @@
   $('#closeSetup').addEventListener('click', () => $('#setupDlg').close());
   $('#setupDlg').addEventListener('click', (e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }); // backdrop
 
-  // ---------- track guide car picker ----------
-  function openGuide(key) {
+  // ---------- car picker for the track guide and Garage 61 searches ----------
+  function openGuide(key, laps = false) {
     const s = DATA.series.find((x) => key.startsWith(`${x.id}:`) && x.weeks.some((w) => `${x.id}:${w.week}` === key));
     if (!s) return;
     const w = s.weeks.find((x) => `${s.id}:${x.week}` === key);
-    const link = (car, label) => `<li><a href="${esc(guideUrl(w, car))}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`;
+    const link = (url, label) => `<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a></li>`;
     const cars = [...guideCars(s, w)].sort((a, b) => garage.cars.has(b) - garage.cars.has(a) || a.localeCompare(b)); // owned first
-    $('#guideTrack').textContent = `${w.track}${w.config ? ' – ' + w.config : ''}. Pick a car to search YouTube.`;
-    $('#guideCars').innerHTML = link('', 'Any car') + cars.map((c) => link(c, garage.cars.has(c) ? `${c} (owned)` : c)).join('');
+    $('#guideTrack').textContent = `${w.track}${w.config ? ' – ' + w.config : ''}. Pick a car to search ${laps ? 'Garage 61' : 'YouTube'}.`;
+    $('#guideTitle').textContent = laps ? 'Garage 61 laps' : 'Track guide';
+    const url = (c) => (laps ? g61Url(w, [c]) : guideUrl(w, c));
+    $('#guideCars').innerHTML = (laps ? link(g61Url(w, cars), "All this week's cars") : link(guideUrl(w, ''), 'Any car'))
+      + cars.filter(url).map((c) => link(url(c), garage.cars.has(c) ? `${c} (owned)` : c)).join('');
     $('#guideDlg').showModal();
     $('#guideCars').scrollTop = 0;
   }
