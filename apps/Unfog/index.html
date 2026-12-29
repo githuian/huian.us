@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
-<link rel="stylesheet" href="styles.css?v=3">
+<link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
 <div id="map" aria-label="Map of everywhere you've been"></div>
@@ -31,15 +31,15 @@
       <button type="button" class="round" id="fit" aria-label="Show everywhere I've been" title="Show everywhere I've been">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
       </button>
-      <button type="button" class="round" id="latest" aria-label="Go to my latest position" title="Go to my latest position">
+      <button type="button" class="round" id="latest" aria-label="Go to the latest position" title="Go to the latest position">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4 4 11l7 2 2 7z"/></svg>
       </button>
     </div>
     <dl class="figures">
       <div><dt>new today</dt><dd id="today">–</dd></div>
-      <div><dt>last position</dt><dd><button type="button" class="link" id="last" title="Show details" aria-controls="details" aria-expanded="false">–</button></dd></div>
     </dl>
-    <p class="status" id="status"></p>
+    <ul class="phones" id="phones" aria-label="Phones"></ul>
+    <p class="status" id="noPhones" hidden>No positions yet</p>
     <section class="details" id="details" aria-labelledby="deviceName" hidden>
       <div class="details-top">
         <h2 id="deviceName"></h2>
@@ -55,6 +55,6 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

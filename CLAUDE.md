@@ -48,6 +48,8 @@ The page is public; the data is protected by the Firestore rules, which live in
 read and only approved phones write. Don't put positions, account IDs or email
 addresses in this repo. `track.js` must follow the same rules as the iPhone
 app's `TrackFilter` and `ExplorationIndex`, so both show the same map.
+`status()` and `lastPositions()` there must match `Status.kt` and `MapModel.kt` in
+the Android app, so both list the same phones with the same status.
 
 To test, start the Firebase emulators from the apps' repo and open
 `/apps/Unfog/?emulator` on localhost; `testSignIn(email)` in the console signs

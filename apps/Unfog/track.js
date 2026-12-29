@@ -115,6 +115,22 @@ export function formatArea(squareMetres, metric) {
 }
 
 /**
+ * Each phone's last position, newest first. A phone gets a new recording when Unfog is reinstalled, so they're matched
+ * by name, as in MapModel.kt. Positions from before Unfog 0.3.0 have no name, and only count if there's nothing else.
+ */
+export function lastPositions(recordings) {
+  const phones = new Map();
+  for (const points of recordings) {
+    const last = points.reduce((a, b) => (!a || b.time > a.time ? b : a), null);
+    if (!last) continue;
+    const name = last.device?.name ?? '';
+    if (!phones.has(name) || last.time > phones.get(name).time) phones.set(name, { ...last, name });
+  }
+  if (phones.size > 1) phones.delete('');
+  return [...phones.values()].sort((a, b) => b.time - a.time);
+}
+
+/**
  * Tells a phone that isn't moving from one that has gone quiet. Phones upload every minute while moving, and check in
  * every 10 minutes otherwise. An upload counts as contact, and means the phone was moving. `now` is when this page was
  * last online. Returns null for a phone with an older Unfog, which never checks in. Status.kt has the same rules.
