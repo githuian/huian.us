@@ -35,6 +35,25 @@ database rules for the whole project, ClipShare's included, are in
 When `app.js`, `gate.js` or `styles.css` change, bump their `?v=` tags
 (`gate.js` lists app.js's) so browsers don't keep the old files.
 
+## Unfog
+
+`apps/Unfog/` is the private web view of the Unfog iPhone app (its own private
+repo, `githuian/unfog`). It uses the `unfog-c19816` Firebase project, not
+ClipShare's, but the same `__/auth/` sign-in pages, so
+`https://huian.us/__/auth/handler` must stay an authorized redirect URI on
+that project's Google OAuth client too.
+
+The page is public; the data is protected by the Firestore rules, which live in
+`firebase/firestore.rules` in the iPhone app's repo and let one Google account
+read and only approved phones write. Don't put positions, account IDs or email
+addresses in this repo. `track.js` must follow the same rules as the iPhone
+app's `TrackFilter` and `ExplorationIndex`, so both show the same map.
+
+To test, start the Firebase emulators from the iPhone app's repo and open
+`/apps/Unfog/?emulator` on localhost; `testSignIn(email)` in the console signs
+in without Google. When its files change, bump their `?v=` tags in
+`index.html` and `app.js`.
+
 ## Deploy
 
 Every push to `main` is deployed by GitHub Actions: the "Deploy static

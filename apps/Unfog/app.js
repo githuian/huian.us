@@ -1,0 +1,200 @@
+// Private web view of the Unfog iPhone app's map. This page is public, but the data isn't: the Firestore
+// rules, kept with the iPhone app, only let the owner's Google account read it. Nothing here can write.
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js';
+import {
+  getAuth, onAuthStateChanged, signInWithPopup, signInWithRedirect, getRedirectResult, signOut,
+  GoogleAuthProvider, connectAuthEmulator, signInWithCredential,
+} from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
+import { getFirestore, collection, onSnapshot, connectFirestoreEmulator } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
+import { Area, formatArea, link } from './track.js?v=1';
+import { Fog } from './fog.js?v=1';
+
+const $ = (id) => document.getElementById(id);
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+
+const app = initializeApp({
+  apiKey: 'AIzaSyBiJFSRr51PzsoZMMXDAfhBZYgjvOwrjdg',
+  authDomain: local ? 'unfog-c19816.firebaseapp.com' : 'huian.us', // sign-in pages served from /__/auth/ here
+  projectId: 'unfog-c19816',
+  appId: '1:286959088054:web:e87e28f7bd1470ec065117',
+});
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const map = new maplibregl.Map({
+  container: 'map',
+  style: 'https://tiles.openfreemap.org/styles/bright',
+  center: [-98, 39],
+  zoom: 3,
+  dragRotate: false,
+  pitchWithRotate: false,
+  touchPitch: false,
+  renderWorldCopies: false,
+  attributionControl: false,
+});
+map.addControl(new maplibregl.AttributionControl({ compact: true }), 'top-right');
+map.touchZoomRotate.disableRotation();
+map.keyboard.disableRotation();
+const fog = new Fog(map);
+
+const usesMiles = ['US', 'LR', 'MM'].includes(new Intl.Locale(navigator.language).maximize().region);
+const recordings = new Map();   // recording ID -> batch name -> points
+let latest = null, marker = null, hasFramed = false, stopListening = null, lastRead = [];
+
+// ---------- data ----------
+
+function listen() {
+  stopListening = onSnapshot(collection(db, 'track'), (snapshot) => {
+    for (const change of snapshot.docChanges()) {
+      const name = change.doc.id, recording = name.slice(0, name.lastIndexOf('-'));
+      if (!recordings.has(recording)) recordings.set(recording, new Map());
+      if (change.type === 'removed') recordings.get(recording).delete(name);
+      else recordings.get(recording).set(name, read(change.doc.data().points));
+    }
+    $('notice').hidden = true;
+    showStats();
+    update();
+  }, (error) => {
+    stopListening = null;
+    if (error.code === 'permission-denied') {
+      clear();
+      showGate(`${auth.currentUser?.email ?? 'This account'} doesn't have access to this map.`, { switchAccount: true });
+    } else {
+      $('notice').textContent = error.code === 'resource-exhausted'
+        ? "Today's free Firebase limit is used up. The map will load again after it resets."
+        : "Couldn't load your positions. Reload the page to try again.";
+      $('notice').hidden = false;
+      showStats();
+    }
+  });
+}
+
+const read = (points) => (points ?? []).filter((p) => p.time && Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+  .map((p) => ({ latitude: p.latitude, longitude: p.longitude, time: p.time.toMillis(), accuracy: p.accuracy ?? null }));
+
+function update() {
+  // Recordings may overlap in time, so each is joined into trails on its own.
+  lastRead = [...recordings.values()].map((batches) => link([...batches.values()].flat()));
+  const all = lastRead.flat();
+  fog.trail = all;
+  latest = all.reduce((a, b) => (!a || b.time > a.time ? b : a), null);
+
+  if (latest) {
+    if (!marker) {
+      const dot = document.createElement('div');
+      dot.className = 'you';
+      marker = new maplibregl.Marker({ element: dot }).setLngLat([latest.longitude, latest.latitude]).addTo(map);
+    }
+    marker.setLngLat([latest.longitude, latest.latitude]);
+    if (!hasFramed) { hasFramed = true; frame(all, false); }
+  }
+  showNumbers();
+}
+
+function showNumbers() {
+  const area = new Area();
+  for (const linked of lastRead) area.add(linked);
+  $('total').textContent = formatArea(area.total, !usesMiles);
+  $('today').textContent = formatArea(area.today, !usesMiles);
+  showAge();
+}
+
+function showAge() {
+  $('last').textContent = latest ? ago(latest.time) : 'None yet';
+}
+
+function ago(time) {
+  const minutes = Math.round((Date.now() - time) / 60000);
+  if (minutes < 1) return 'Just now';
+  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+  if (minutes < 60) return format.format(-minutes, 'minute');
+  if (minutes < 60 * 24) return format.format(-Math.round(minutes / 60), 'hour');
+  return format.format(-Math.round(minutes / 60 / 24), 'day');
+}
+
+// ---------- map ----------
+
+/** Room for the panel: beside the map on wide screens, below it on phones. */
+function padding() {
+  const panel = $('panel').getBoundingClientRect(), wide = innerWidth > 800;
+  return { top: 48, right: 48, left: wide ? panel.right + 32 : 48, bottom: wide ? 48 : innerHeight - panel.top + 32 };
+}
+
+function frame(points, animate = true) {
+  if (!points.length) return;
+  const bounds = new maplibregl.LngLatBounds();
+  for (const p of points) bounds.extend([p.longitude, p.latitude]);
+  map.fitBounds(bounds, { padding: padding(), maxZoom: 16, animate });
+}
+
+$('fit').addEventListener('click', () => frame(lastRead.flat()));
+$('latest').addEventListener('click', () => {
+  if (latest) map.easeTo({ center: [latest.longitude, latest.latitude], zoom: Math.max(map.getZoom(), 15), padding: padding() });
+});
+
+// ---------- sign-in ----------
+
+function showGate(message, { signIn = false, switchAccount = false } = {}) {
+  $('gateMessage').textContent = message;
+  $('signIn').hidden = !signIn;
+  $('switchAccount').hidden = !switchAccount;
+  $('gate').hidden = false;
+  $('stats').hidden = true;
+}
+
+function showStats() {
+  $('account').textContent = auth.currentUser?.email ?? '';
+  $('gate').hidden = true;
+  $('stats').hidden = false;
+}
+
+/** Leaves nothing of the map on screen or in memory. */
+function clear() {
+  stopListening?.();
+  stopListening = null;
+  recordings.clear();
+  lastRead = [];
+  latest = null;
+  marker?.remove();
+  marker = null;
+  hasFramed = false;
+  fog.trail = [];
+  map.jumpTo({ center: [-98, 39], zoom: 3, padding: { top: 0, right: 0, bottom: 0, left: 0 } });
+}
+
+const problem = (error) => ({
+  'auth/popup-closed-by-user': 'Sign-in was cancelled.',
+  'auth/cancelled-popup-request': 'Sign-in was cancelled.',
+  'auth/network-request-failed': "Couldn't reach Google. Check your connection and try again.",
+}[error.code] ?? `Sign-in failed: ${error.message}`);
+
+async function signIn() {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (error) {
+    if (error.code === 'auth/popup-blocked') return signInWithRedirect(auth, provider);
+    showGate(problem(error), { signIn: true });
+  }
+}
+$('signIn').addEventListener('click', signIn);
+$('switchAccount').addEventListener('click', async () => { await signOut(auth); signIn(); });
+$('signOut').addEventListener('click', () => signOut(auth));
+
+// For testing on this computer against the Firebase emulators: ?emulator
+if (local && new URLSearchParams(location.search).has('emulator')) {
+  connectAuthEmulator(auth, 'http://localhost:9791', { disableWarnings: true });
+  connectFirestoreEmulator(db, 'localhost', 8791);
+  window.testSignIn = (email) => signInWithCredential(auth, GoogleAuthProvider.credential(
+    JSON.stringify({ sub: email, email, email_verified: true })));
+}
+
+getRedirectResult(auth).catch((error) => showGate(problem(error), { signIn: true }));
+onAuthStateChanged(auth, (user) => {
+  clear();
+  if (!user) return showGate('Your map is private. Sign in to see it.', { signIn: true });
+  showGate('Loading your map…');
+  listen();
+});
+setInterval(showAge, 60000);
