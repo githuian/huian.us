@@ -143,7 +143,7 @@
   <h2>Unfog</h2>
   <ul>
     <li>Unfog is private to its developer. It has an iPhone app, which isn't published, and a web map on this site.</li>
-    <li>The iPhone app records where its owner's phone goes: latitude, longitude, time and accuracy. Positions are kept on the phone and, when uploading is on, copied to Google Firebase (Cloud Firestore).</li>
+    <li>The iPhone app records where its owner's phone goes: latitude, longitude, time and accuracy. Uploads also include the phone's name, model, iOS version, app version and battery level. Positions are kept on the phone and, when uploading is on, copied to Google Firebase (Cloud Firestore).</li>
     <li>The web map shows those positions. Opening it asks you to sign in with Google through Firebase Authentication. Google receives your sign-in and Firebase keeps a record of the account (its ID, name, email address and profile picture). Accounts other than the developer's can't read any positions. To have the record deleted, write to the address below.</li>
     <li>The web map doesn't ask for your location. It loads map images from OpenFreeMap, which receives your IP address and which part of the map you're looking at.</li>
   </ul>

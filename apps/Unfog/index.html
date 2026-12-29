@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
-<link rel="stylesheet" href="styles.css?v=1">
+<link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
 <div id="map" aria-label="Map of everywhere you've been"></div>
@@ -37,14 +37,23 @@
     </div>
     <dl class="figures">
       <div><dt>new today</dt><dd id="today">–</dd></div>
-      <div><dt>last position</dt><dd id="last">–</dd></div>
+      <div><dt>last position</dt><dd><button type="button" class="link" id="last" title="Show details" aria-controls="details" aria-expanded="false">–</button></dd></div>
     </dl>
+    <section class="details" id="details" aria-labelledby="deviceName" hidden>
+      <div class="details-top">
+        <h2 id="deviceName"></h2>
+        <button type="button" class="round" id="closeDetails" aria-label="Close details" title="Close details">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <dl id="detailRows"></dl>
+    </section>
     <p class="notice" id="notice" role="status" hidden></p>
     <p class="foot"><span id="account"></span><button type="button" class="link" id="signOut">Sign out</button></p>
   </div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
-<script type="module" src="app.js?v=1"></script>
+<script type="module" src="app.js?v=2"></script>
 </body>
 </html>

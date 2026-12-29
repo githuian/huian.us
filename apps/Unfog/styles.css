@@ -55,6 +55,18 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .link { flex: none; padding: 0; background: none; color: var(--paper); text-decoration: underline; text-underline-offset: 3px; }
 button:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
 
-.you { width: 20px; height: 20px; background: var(--you); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
+.you { padding: 0; width: 20px; height: 20px; background: var(--you); border: 3px solid #fff; border-radius: 50%; box-shadow: 0 1px 4px rgb(0 0 0 / .4); }
 .maplibregl-ctrl-attrib { color: #222; }
 .maplibregl-ctrl-attrib a { color: #222; }
+
+.figures .link { font-weight: 600; }
+.link:disabled { text-decoration: none; cursor: default; }
+
+.details { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--raised); }
+.details-top { display: flex; align-items: center; gap: 8px; }
+.details h2 { flex: 1; min-width: 0; margin: 0; font-size: 1.05rem; font-weight: 700; overflow-wrap: anywhere; }
+.details .round { width: 36px; height: 36px; }
+.details dl { display: grid; gap: 6px; margin: 10px 0 0; font-size: .9rem; }
+.details dl div { display: grid; grid-template-columns: 6.2rem 1fr; }
+.details dd { margin: 0; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+@media (max-height: 560px) { .panel { max-height: calc(100vh - 24px); overflow-y: auto; } }

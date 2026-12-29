@@ -49,7 +49,7 @@ function listen() {
       const name = change.doc.id, recording = name.slice(0, name.lastIndexOf('-'));
       if (!recordings.has(recording)) recordings.set(recording, new Map());
       if (change.type === 'removed') recordings.get(recording).delete(name);
-      else recordings.get(recording).set(name, read(change.doc.data().points));
+      else recordings.get(recording).set(name, read(change.doc.data()));
     }
     $('notice').hidden = true;
     showStats();
@@ -69,8 +69,9 @@ function listen() {
   });
 }
 
-const read = (points) => (points ?? []).filter((p) => p.time && Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
-  .map((p) => ({ latitude: p.latitude, longitude: p.longitude, time: p.time.toMillis(), accuracy: p.accuracy ?? null }));
+// Each position keeps its batch, which says which phone sent it and when.
+const read = ({ points, device, uploaded }) => (points ?? []).filter((p) => p.time && Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+  .map((p) => ({ latitude: p.latitude, longitude: p.longitude, time: p.time.toMillis(), accuracy: p.accuracy ?? null, device, uploaded: uploaded?.toMillis() }));
 
 function update() {
   // Recordings may overlap in time, so each is joined into trails on its own.
@@ -81,9 +82,13 @@ function update() {
 
   if (latest) {
     if (!marker) {
-      const dot = document.createElement('div');
+      const dot = document.createElement('button');
+      dot.type = 'button';
       dot.className = 'you';
+      dot.title = 'Show details';
+      dot.addEventListener('click', () => toggleDetails());
       marker = new maplibregl.Marker({ element: dot }).setLngLat([latest.longitude, latest.latitude]).addTo(map);
+      dot.setAttribute('aria-label', 'Last position details');
     }
     marker.setLngLat([latest.longitude, latest.latitude]);
     if (!hasFramed) { hasFramed = true; frame(all, false); }
@@ -101,6 +106,42 @@ function showNumbers() {
 
 function showAge() {
   $('last').textContent = latest ? ago(latest.time) : 'None yet';
+  $('last').disabled = !latest;
+  if (latest) fillDetails(); else toggleDetails(false);
+}
+
+function toggleDetails(open = $('details').hidden) {
+  $('details').hidden = !open;
+  $('last').setAttribute('aria-expanded', open);
+}
+
+/** Which phone the last position came from, and when. */
+function fillDetails() {
+  const { device, uploaded, time, accuracy, latitude, longitude } = latest;
+  const when = (t) => {
+    const date = new Date(t), year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
+    return `${date.toLocaleString(undefined, { year, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} (${ago(t).toLowerCase()})`;
+  };
+  const rows = [['Last updated', when(time)]];
+  if (uploaded) rows.push(['Uploaded', when(uploaded)]);
+  if (device?.battery != null) {
+    rows.push(['Battery', `${Math.round(device.battery * 100)}%${device.charging ? ', charging' : ''} at upload`]);
+  }
+  rows.push(['Accuracy', accuracy == null ? 'Approximate'
+    : `Within ${usesMiles ? `${Math.ceil(accuracy * 3.28084)} ft` : `${Math.ceil(accuracy)} m`}`]);
+  rows.push(['Coordinates', `${latitude.toFixed(5)}, ${longitude.toFixed(5)}`]);
+  const phone = [device?.model !== device?.name && device?.model, device?.system].filter(Boolean).join(', ');
+  if (phone) rows.push(['Phone', phone]);
+  if (device?.app) rows.push(['App', device.app]);
+
+  $('deviceName').textContent = device?.name || 'Unnamed device';
+  $('detailRows').replaceChildren(...rows.map(([label, value]) => {
+    const row = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = label;
+    dd.textContent = value;
+    row.append(dt, dd);
+    return row;
+  }));
 }
 
 function ago(time) {
@@ -128,9 +169,15 @@ function frame(points, animate = true) {
 }
 
 $('fit').addEventListener('click', () => frame(lastRead.flat()));
-$('latest').addEventListener('click', () => {
+function goToLatest() {
   if (latest) map.easeTo({ center: [latest.longitude, latest.latitude], zoom: Math.max(map.getZoom(), 15), padding: padding() });
+}
+$('latest').addEventListener('click', goToLatest);
+$('last').addEventListener('click', () => {
+  toggleDetails();
+  if (!$('details').hidden) goToLatest();
 });
+$('closeDetails').addEventListener('click', () => { toggleDetails(false); $('last').focus(); });
 
 // ---------- sign-in ----------
 
@@ -157,6 +204,9 @@ function clear() {
   latest = null;
   marker?.remove();
   marker = null;
+  toggleDetails(false);
+  $('deviceName').textContent = '';
+  $('detailRows').replaceChildren();
   hasFramed = false;
   fog.trail = [];
   map.jumpTo({ center: [-98, 39], zoom: 3, padding: { top: 0, right: 0, bottom: 0, left: 0 } });
