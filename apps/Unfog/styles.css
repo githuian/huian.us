@@ -70,3 +70,6 @@ button:focus-visible { outline: 3px solid #8ec5ff; outline-offset: 2px; }
 .details dl div { display: grid; grid-template-columns: 6.2rem 1fr; }
 .details dd { margin: 0; line-height: 1.35; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 @media (max-height: 560px) { .panel { max-height: calc(100vh - 24px); overflow-y: auto; } }
+.status { margin-top: 14px; color: var(--muted); font-size: .85rem; overflow-wrap: anywhere; }
+.status:empty { display: none; }
+.status.alert { color: #ffb4a0; }

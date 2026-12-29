@@ -9,7 +9,7 @@
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
 <div id="map" aria-label="Map of everywhere you've been"></div>
@@ -39,6 +39,7 @@
       <div><dt>new today</dt><dd id="today">–</dd></div>
       <div><dt>last position</dt><dd><button type="button" class="link" id="last" title="Show details" aria-controls="details" aria-expanded="false">–</button></dd></div>
     </dl>
+    <p class="status" id="status"></p>
     <section class="details" id="details" aria-labelledby="deviceName" hidden>
       <div class="details-top">
         <h2 id="deviceName"></h2>
@@ -54,6 +55,6 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

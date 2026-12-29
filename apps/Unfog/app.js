@@ -6,7 +6,7 @@ import {
   GoogleAuthProvider, connectAuthEmulator, signInWithCredential,
 } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import { getFirestore, collection, onSnapshot, connectFirestoreEmulator } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
-import { Area, formatArea, link } from './track.js?v=1';
+import { Area, formatArea, link, status } from './track.js?v=2';
 import { Fog } from './fog.js?v=1';
 
 const $ = (id) => document.getElementById(id);
@@ -40,6 +40,7 @@ const fog = new Fog(map);
 const usesMiles = ['US', 'LR', 'MM'].includes(new Intl.Locale(navigator.language).maximize().region);
 const recordings = new Map();   // recording ID -> batch name -> points
 let latest = null, marker = null, hasFramed = false, stopListening = null, lastRead = [];
+let checkIns = [], stopCheckIns = null, lastOnline = Date.now();
 
 // ---------- data ----------
 
@@ -67,6 +68,15 @@ function listen() {
       showStats();
     }
   });
+}
+
+/** What each phone was doing when it last checked in. The map works without it. */
+function listenForCheckIns() {
+  stopCheckIns = onSnapshot(collection(db, 'phones'), (snapshot) => {
+    checkIns = snapshot.docs.map((d) => d.data()).filter((p) => p.seen && p.device?.name)
+      .map((p) => ({ state: p.state, seen: p.seen.toMillis(), device: p.device }));
+    showAge();
+  }, () => { stopCheckIns = null; });
 }
 
 // Each position keeps its batch, which says which phone sent it and when.
@@ -104,8 +114,30 @@ function showNumbers() {
   showAge();
 }
 
+const statusText = {
+  moving: ['moving', 'Moving'],
+  still: ['not moving', 'Not moving. Unfog is running.'],
+  paused: ['paused', 'Paused on the phone'],
+  stopped: ['not recording', 'Running, but not recording. Open Unfog on the phone to see why.'],
+  silent: ['no contact', 'No contact. Unfog may have been stopped, or the phone is off or offline.'],
+};
+
+/** The latest phone's status and when it was last in contact, or null if its Unfog doesn't check in. */
+function contact() {
+  if (navigator.onLine) lastOnline = Date.now();
+  const name = latest?.device?.name;
+  const last = checkIns.filter((p) => p.device.name === name).reduce((a, b) => (!a || b.seen > a.seen ? b : a), null);
+  const now = last && status({ ...last, uploaded: latest.uploaded }, lastOnline);
+  if (!now) return null;
+  const isNewer = last.seen > (latest.uploaded ?? 0);
+  return { status: now, time: isNewer ? last.seen : latest.uploaded, device: isNewer ? last.device : latest.device };
+}
+
 function showAge() {
   $('last').textContent = latest ? ago(latest.time) : 'None yet';
+  const now = contact()?.status;
+  $('status').textContent = now ? `${latest.device.name}: ${statusText[now][0]}` : '';
+  $('status').classList.toggle('alert', now === 'silent' || now === 'stopped');
   $('last').disabled = !latest;
   if (latest) fillDetails(); else toggleDetails(false);
 }
@@ -117,15 +149,17 @@ function toggleDetails(open = $('details').hidden) {
 
 /** Which phone the last position came from, and when. */
 function fillDetails() {
-  const { device, uploaded, time, accuracy, latitude, longitude } = latest;
+  const { uploaded, time, accuracy, latitude, longitude } = latest;
+  const known = contact(), device = known?.device ?? latest.device;
   const when = (t) => {
     const date = new Date(t), year = date.getFullYear() === new Date().getFullYear() ? undefined : 'numeric';
     return `${date.toLocaleString(undefined, { year, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })} (${ago(t).toLowerCase()})`;
   };
-  const rows = [['Last updated', when(time)]];
+  const rows = known ? [['Status', statusText[known.status][1]], ['Last contact', when(known.time)]] : [];
+  rows.push(['Last updated', when(time)]);
   if (uploaded) rows.push(['Uploaded', when(uploaded)]);
   if (device?.battery != null) {
-    rows.push(['Battery', `${Math.round(device.battery * 100)}%${device.charging ? ', charging' : ''} at upload`]);
+    rows.push(['Battery', `${Math.round(device.battery * 100)}%${device.charging ? ', charging' : ''} at last ${known ? 'contact' : 'upload'}`]);
   }
   rows.push(['Accuracy', accuracy == null ? 'Approximate'
     : `Within ${usesMiles ? `${Math.ceil(accuracy * 3.28084)} ft` : `${Math.ceil(accuracy)} m`}`]);
@@ -199,6 +233,9 @@ function showStats() {
 function clear() {
   stopListening?.();
   stopListening = null;
+  stopCheckIns?.();
+  stopCheckIns = null;
+  checkIns = [];
   recordings.clear();
   lastRead = [];
   latest = null;
@@ -246,5 +283,6 @@ onAuthStateChanged(auth, (user) => {
   if (!user) return showGate('Your map is private. Sign in to see it.', { signIn: true });
   showGate('Loading your map…');
   listen();
+  listenForCheckIns();
 });
 setInterval(showAge, 60000);
