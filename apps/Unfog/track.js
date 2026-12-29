@@ -116,7 +116,7 @@ export function formatArea(squareMetres, metric) {
 
 /**
  * Tells a phone that isn't moving from one that has gone quiet. Phones upload every minute while moving, and check in
- * every half hour otherwise. An upload counts as contact, and means the phone was moving. `now` is when this page was
+ * every 10 minutes otherwise. An upload counts as contact, and means the phone was moving. `now` is when this page was
  * last online. Returns null for a phone with an older Unfog, which never checks in. Status.kt has the same rules.
  */
 export function status({ state, seen, uploaded }, now) {
@@ -124,6 +124,6 @@ export function status({ state, seen, uploaded }, now) {
   const moving = state === 'moving' || (uploaded ?? 0) > seen;
   // Pausing on an iPhone lets iOS suspend Unfog, so silence is expected.
   if (state === 'paused' && !moving) return 'paused';
-  if (now - Math.max(seen, uploaded ?? 0) > (moving ? 15 : 70) * 60000) return 'silent';
+  if (now - Math.max(seen, uploaded ?? 0) > (moving ? 15 : 25) * 60000) return 'silent';
   return moving ? 'moving' : state;
 }

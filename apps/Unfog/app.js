@@ -6,7 +6,7 @@ import {
   GoogleAuthProvider, connectAuthEmulator, signInWithCredential,
 } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js';
 import { getFirestore, collection, onSnapshot, connectFirestoreEmulator } from 'https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js';
-import { Area, formatArea, link, status } from './track.js?v=2';
+import { Area, formatArea, link, status } from './track.js?v=3';
 import { Fog } from './fog.js?v=1';
 
 const $ = (id) => document.getElementById(id);
